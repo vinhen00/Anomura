@@ -212,35 +212,6 @@ pub fn magic_number() -> u32 {
     21
 }
 
-// ─── Generic items (for AST inspection) ──────────────────────────────────────
+// ─── Generic items ───────────────────────────────────────────────────────────
 
-// TODO: Generic functions temporarily commented out (same reason as generic types above)
-// pub fn transform<T: Clone>(value: T) -> T {
-//     value.clone()
-// }
-
-// TODO: Generic types are temporarily commented out until the two-pass code generation
-// properly handles generic substitution in convenience wrappers.
-// pub struct Wrapper<T> {
-//     pub inner: T,
-// }
-//
-// impl<T> Wrapper<T> {
-//     pub fn new(inner: T) -> Self {
-//         Wrapper { inner }
-//     }
-//
-//     pub fn get(&self) -> &T {
-//         &self.inner
-//     }
-// }
-//
-// pub trait Converter<T> {
-//     fn convert(&self) -> T;
-// }
-//
-// impl Converter<String> for Wrapper<u32> {
-//     fn convert(&self) -> String {
-//         self.inner.to_string()
-//     }
-// }
+pub mod generics;

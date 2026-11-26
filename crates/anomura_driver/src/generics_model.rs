@@ -179,7 +179,7 @@ impl GenericParams {
         self.params.is_empty() && self.where_clauses.is_empty()
     }
 
-    /// Generates the `<...>` generic parameter clause.
+    /// Generates the `<...>` generic parameter clause (with bounds and defaults — for declarations).
     pub fn to_source(&self) -> String {
         let real_params: Vec<&GenericParam> = self.params.iter()
             .filter(|p| match p {
@@ -191,6 +191,28 @@ impl GenericParams {
         if real_params.is_empty() { return String::new(); }
 
         let parts: Vec<String> = real_params.iter().map(|p| p.to_source()).collect();
+        format!("<{}>", parts.join(", "))
+    }
+
+    /// Generates the `<...>` argument list (names only, no bounds or defaults — for type applications).
+    ///
+    /// `to_source()` produces `<'a, T: Clone, const N: usize = 3>` (declaration form).
+    /// `to_args()` produces `<'a, T, N>` (application form).
+    pub fn to_args(&self) -> String {
+        let real_params: Vec<&GenericParam> = self.params.iter()
+            .filter(|p| match p {
+                GenericParam::Lifetime(lp) => lp.name != "'_" && lp.name != "''_",
+                _ => true,
+            })
+            .collect();
+
+        if real_params.is_empty() { return String::new(); }
+
+        let parts: Vec<String> = real_params.iter().map(|p| match p {
+            GenericParam::Lifetime(lp) => lp.name.clone(),
+            GenericParam::Type(tp) => tp.name.clone(),
+            GenericParam::Const(cp) => cp.name.clone(),
+        }).collect();
         format!("<{}>", parts.join(", "))
     }
 

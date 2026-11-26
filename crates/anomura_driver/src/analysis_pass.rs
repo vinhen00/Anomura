@@ -47,6 +47,9 @@ impl rustc_driver::Callbacks for AnalysisPass {
 
         strip_module_prefixes(&mut items, root_id, &[]);
 
+        // Resolve trackability after stripping so type names match item names
+        resolve_all_trackability(&mut items, root_id);
+
         let api = CrateApiModel { crate_name: self.crate_name.clone(), items, root: root_id };
 
         let (structs, enums, functions, traits, impls) = api.count_by_kind();
@@ -76,7 +79,8 @@ fn collect_crate_api<'tcx>(tcx: TyCtxt<'tcx>, crate_name: &str, items: &mut Item
         if tcx.local_parent(local_def_id) != rustc_hir::def_id::CRATE_DEF_ID { continue; }
 
         let is_impl = matches!(item.kind, rustc_hir::ItemKind::Impl(_));
-        if !is_impl && !tcx.visibility(def_id).is_public() { continue; }
+        let is_trait = matches!(item.kind, rustc_hir::ItemKind::Trait { .. });
+        if !is_impl && !is_trait && !tcx.visibility(def_id).is_public() { continue; }
 
         match &item.kind {
             rustc_hir::ItemKind::Fn { sig, body, .. } => {
@@ -109,6 +113,9 @@ fn collect_crate_api<'tcx>(tcx: TyCtxt<'tcx>, crate_name: &str, items: &mut Item
         IterSource::Root,
     );
 
+    // Pass 3: populate derived_traits on structs/enums from derived impl blocks
+    populate_derived_traits(items, &children);
+
     set_module_children(items, root_id, children);
     root_id
 }
@@ -123,7 +130,8 @@ fn collect_module<'tcx>(tcx: TyCtxt<'tcx>, name: &str, mod_data: &rustc_hir::Mod
         let def_id = item.owner_id.def_id.to_def_id();
 
         let is_impl = matches!(item.kind, rustc_hir::ItemKind::Impl(_));
-        if !is_impl && !tcx.visibility(def_id).is_public() { continue; }
+        let is_trait = matches!(item.kind, rustc_hir::ItemKind::Trait { .. });
+        if !is_impl && !is_trait && !tcx.visibility(def_id).is_public() { continue; }
 
         match &item.kind {
             rustc_hir::ItemKind::Fn { sig, body, .. } => {
@@ -155,6 +163,8 @@ fn collect_module<'tcx>(tcx: TyCtxt<'tcx>, name: &str, mod_data: &rustc_hir::Mod
         IterSource::Submodule(mod_data),
     );
 
+    populate_derived_traits(items, &children);
+
     set_module_children(items, mod_id, children);
     mod_id
 }
@@ -162,6 +172,236 @@ fn collect_module<'tcx>(tcx: TyCtxt<'tcx>, name: &str, mod_data: &rustc_hir::Mod
 fn set_module_children(items: &mut ItemStore, mod_id: ItemId, children: Vec<ItemId>) {
     if let ItemKind::Module(ref mut m) = items.get_mut(mod_id).kind {
         m.children = children;
+    }
+}
+
+/// Scan derived impl blocks among children and record trait names on their target structs/enums.
+fn populate_derived_traits(items: &mut ItemStore, children: &[ItemId]) {
+    // Collect (type_name, trait_name) pairs from derived impls
+    let derived: Vec<(String, String)> = children.iter().filter_map(|&cid| {
+        let item = items.get(cid);
+        if let ItemKind::Impl(ref imp) = item.kind {
+            if imp.is_derived {
+                if let Some(ref trait_name) = imp.trait_name {
+                    return Some((imp.self_type_name.clone(), trait_name.clone()));
+                }
+            }
+        }
+        None
+    }).collect();
+
+    // Apply to matching structs/enums
+    for (type_name, trait_name) in derived {
+        for &cid in children {
+            let item = items.get(cid);
+            if item.name != type_name { continue; }
+            match &item.kind {
+                ItemKind::Struct(_) | ItemKind::Enum(_) => {
+                    let m = items.get_mut(cid);
+                    match &mut m.kind {
+                        ItemKind::Struct(s) => {
+                            if !s.derived_traits.contains(&trait_name) {
+                                s.derived_traits.push(trait_name);
+                            }
+                        }
+                        ItemKind::Enum(e) => {
+                            if !e.derived_traits.contains(&trait_name) {
+                                e.derived_traits.push(trait_name);
+                            }
+                        }
+                        _ => {}
+                    }
+                    break;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Resolve trackability for all modules recursively (called after strip_module_prefixes).
+fn resolve_all_trackability(items: &mut ItemStore, module_id: ItemId) {
+    let children: Vec<ItemId> = match &items.get(module_id).kind {
+        ItemKind::Module(m) => m.children.clone(),
+        _ => return,
+    };
+
+    // Recurse into child modules first (bottom-up)
+    for &cid in &children {
+        if matches!(&items.get(cid).kind, ItemKind::Module(_)) {
+            resolve_all_trackability(items, cid);
+        }
+    }
+
+    // Then resolve this module's types
+    resolve_trackability(items, &children);
+}
+
+/// Resolve trackability for all structs and enums in a module.
+///
+/// Uses lazy recursive evaluation with cycle detection:
+/// - Structs with private fields are already `Resolved(OwnField)`
+/// - Structs with all-public fields check if any field's type is trackable → `Delegated(field_name)` or `None`
+/// - Enums check if ALL variants have at least one trackable field → `Delegated(field_name)` or `None`
+/// - `Evaluating` state breaks cycles (treated as not-trackable)
+fn resolve_trackability(items: &mut ItemStore, children: &[ItemId]) {
+    // Build a name → ItemId map for type lookups
+    let type_map: std::collections::HashMap<String, ItemId> = children.iter().filter_map(|&cid| {
+        let item = items.get(cid);
+        match &item.kind {
+            ItemKind::Struct(_) | ItemKind::Enum(_) => Some((item.name.clone(), cid)),
+            _ => None,
+        }
+    }).collect();
+
+    // Resolve each type that hasn't been resolved yet
+    for &cid in children {
+        let is_unresolved = match &items.get(cid).kind {
+            ItemKind::Struct(s) => !matches!(s.trackability, EvaluationStatus::Resolved(_)),
+            ItemKind::Enum(e) => !matches!(e.trackability, EvaluationStatus::Resolved(_)),
+            _ => false,
+        };
+        if is_unresolved {
+            resolve_type_trackability(items, cid, &type_map);
+        }
+    }
+}
+
+/// Recursively resolve trackability for a single type.
+/// Returns the resolved Trackability.
+fn resolve_type_trackability(
+    items: &mut ItemStore,
+    id: ItemId,
+    type_map: &std::collections::HashMap<String, ItemId>,
+) -> Trackability {
+    // Check current state
+    match &items.get(id).kind {
+        ItemKind::Struct(s) => match &s.trackability {
+            EvaluationStatus::Resolved(t) => return t.clone(),
+            EvaluationStatus::Evaluating => return Trackability::None, // cycle → not trackable
+            EvaluationStatus::Unevaluated => {}
+        },
+        ItemKind::Enum(e) => match &e.trackability {
+            EvaluationStatus::Resolved(t) => return t.clone(),
+            EvaluationStatus::Evaluating => return Trackability::None,
+            EvaluationStatus::Unevaluated => {}
+        },
+        _ => return Trackability::None,
+    }
+
+    // Mark as evaluating (cycle detection)
+    match &mut items.get_mut(id).kind {
+        ItemKind::Struct(s) => s.trackability = EvaluationStatus::Evaluating,
+        ItemKind::Enum(e) => e.trackability = EvaluationStatus::Evaluating,
+        _ => return Trackability::None,
+    }
+
+    let result = match items.get(id).kind.clone() {
+        ItemKind::Struct(s) => resolve_struct_trackability(items, &s, type_map),
+        ItemKind::Enum(e) => resolve_enum_trackability(items, &e, type_map),
+        _ => Trackability::None,
+    };
+
+    // Store the result
+    match &mut items.get_mut(id).kind {
+        ItemKind::Struct(s) => s.trackability = EvaluationStatus::Resolved(result.clone()),
+        ItemKind::Enum(e) => e.trackability = EvaluationStatus::Resolved(result.clone()),
+        _ => {}
+    }
+
+    result
+}
+
+/// Resolve trackability for a struct.
+/// Delegation to a trackable field takes priority; OwnField is fallback for private-field structs.
+fn resolve_struct_trackability(
+    items: &mut ItemStore,
+    s: &StructData,
+    type_map: &std::collections::HashMap<String, ItemId>,
+) -> Trackability {
+    // First: check if any field's type is trackable (delegation takes priority)
+    for &fid in &s.fields {
+        let field = items.get(fid);
+        let field_name = field.name.clone();
+        let ItemKind::Field(ref fd) = field.kind else { continue; };
+        let type_name = extract_base_type_name(&fd.ty);
+        if let Some(&type_id) = type_map.get(&type_name) {
+            let inner = resolve_type_trackability(items, type_id, type_map);
+            if inner.is_trackable() {
+                return Trackability::Delegated(field_name);
+            }
+        }
+    }
+
+    // Fallback: if the struct has at least one private field, it gets its own _adt_mock_id
+    let has_private_field = s.fields.iter().any(|&fid| !items.get(fid).is_pub());
+    if has_private_field {
+        return Trackability::OwnField;
+    }
+
+    Trackability::None
+}
+
+/// Resolve trackability for an enum.
+/// Trackable if ALL variants have at least one trackable field.
+fn resolve_enum_trackability(
+    items: &mut ItemStore,
+    e: &EnumData,
+    type_map: &std::collections::HashMap<String, ItemId>,
+) -> Trackability {
+    if e.variants.is_empty() { return Trackability::None; }
+
+    // First pass: collect field type names per variant (immutable borrow only)
+    let variant_field_types: Vec<Vec<(String, String)>> = e.variants.iter().map(|&vid| {
+        let variant = items.get(vid);
+        let ItemKind::Variant(ref vd) = variant.kind else { return vec![]; };
+        if vd.fields.is_empty() { return vec![]; }
+
+        vd.fields.iter().filter_map(|&fid| {
+            let field = items.get(fid);
+            let field_name = field.name.clone();
+            let ItemKind::Field(ref fd) = field.kind else { return None; };
+            let type_name = extract_base_type_name(&fd.ty);
+            if type_map.contains_key(&type_name) {
+                Some((field_name, type_name))
+            } else {
+                None
+            }
+        }).collect()
+    }).collect();
+
+    // Second pass: resolve trackability for each variant's fields (mutable borrow)
+    let all_trackable = variant_field_types.iter().all(|fields| {
+        if fields.is_empty() { return false; }
+        fields.iter().any(|(_, type_name)| {
+            if let Some(&type_id) = type_map.get(type_name) {
+                let inner = resolve_type_trackability(items, type_id, type_map);
+                inner.is_trackable()
+            } else {
+                false
+            }
+        })
+    });
+
+    if all_trackable {
+        Trackability::Delegated("_match".to_string())
+    } else {
+        Trackability::None
+    }
+}
+
+/// Extract the base type name from a TypeRepr (stripping generics and path segments).
+pub fn extract_base_type_name(ty: &crate::type_repr::TypeRepr) -> String {
+    match ty {
+        crate::type_repr::TypeRepr::Path { first, rest, .. } => {
+            let name = if rest.is_empty() { first.as_str() } else { rest.last().unwrap().as_str() };
+            // Strip generic args if embedded (e.g., "Tracked<i32>" → "Tracked")
+            match name.find('<') {
+                Some(idx) => name[..idx].to_string(),
+                None => name.to_string(),
+            }
+        }
+        _ => String::new(),
     }
 }
 
@@ -203,14 +443,14 @@ fn collect_struct<'tcx>(
     variant_data: &rustc_hir::VariantData<'tcx>, items: &mut ItemStore,
 ) -> Option<ItemId> {
     let (kind, field_ids) = collect_fields(tcx, variant_data, items);
-    let trackable = field_ids.iter().any(|&fid| !items.get(fid).is_pub());
     let repr = convert_repr(tcx, def_id);
 
     let sid = items.alloc(name, Visibility::Public, ItemKind::Struct(StructData {
         generics: collect_generics(tcx, def_id),
         kind,
         fields: field_ids,
-        trackable,
+        trackability: EvaluationStatus::Unevaluated,
+        derived_traits: Vec::new(),
     }));
 
     if let Some(repr_info) = repr {
@@ -266,6 +506,8 @@ fn collect_enum<'tcx>(
     Some(items.alloc(name, Visibility::Public, ItemKind::Enum(EnumData {
         generics: collect_generics(tcx, def_id),
         variants: variant_ids,
+        derived_traits: Vec::new(),
+        trackability: EvaluationStatus::Unevaluated,
     })))
 }
 
@@ -308,7 +550,9 @@ fn collect_trait<'tcx>(
         }
     }
 
-    Some(items.alloc(name, Visibility::Public, ItemKind::Trait(TraitData {
+    let vis = if tcx.visibility(def_id).is_public() { Visibility::Public } else { Visibility::Private };
+
+    Some(items.alloc(name, vis, ItemKind::Trait(TraitData {
         generics: collect_generics(tcx, def_id),
         supertraits: collect_supertraits(tcx, bounds),
         methods: method_ids,
@@ -368,11 +612,15 @@ fn collect_impl_item<'tcx>(
         }
     }
 
+    let is_derived = tcx.is_automatically_derived(def_id);
+
     Some(items.alloc(
         format!("impl_{}", self_type_name), Visibility::Public,
         ItemKind::Impl(ImplData {
             self_type: ty_to_type_repr(&self_ty_str), self_type_name, trait_ref: trait_ref_type, trait_name,
             generics: collect_generics(tcx, def_id), methods: method_ids, associated_types: assoc_type_ids,
+            is_derived,
+            is_private_trait: false,
         }),
     ))
 }
@@ -578,9 +826,34 @@ fn collect_impls_from_iter<'a, 'tcx>(
             }
             match &tn {
                 None => children.push(impl_id),
-                Some(t) if known_traits.contains(t) => children.push(impl_id),
-                Some(t) => {
-                    log::debug!("AnalysisPass: skipping external trait impl {} for {}", t, stn);
+                Some(t) if known_traits.contains(t) => {
+                    // Check if this is a private local trait
+                    if impl_data.of_trait.is_some() {
+                        let trait_ref = tcx.impl_trait_ref(def_id);
+                        let trait_def_id = trait_ref.skip_binder().def_id;
+                        if trait_def_id.is_local() && !tcx.visibility(trait_def_id).is_public() {
+                            let m = items.get_mut(impl_id);
+                            if let ItemKind::Impl(ref mut imp) = m.kind {
+                                imp.is_private_trait = true;
+                            }
+                        }
+                    }
+                    children.push(impl_id);
+                }
+                Some(_) => {
+                    // External trait (not locally defined, e.g., Debug, Default, Clone).
+                    // or private local trait not in known_traits (shouldn't happen now).
+                    if impl_data.of_trait.is_some() {
+                        let trait_ref = tcx.impl_trait_ref(def_id);
+                        let trait_def_id = trait_ref.skip_binder().def_id;
+                        if trait_def_id.is_local() && !tcx.visibility(trait_def_id).is_public() {
+                            let m = items.get_mut(impl_id);
+                            if let ItemKind::Impl(ref mut imp) = m.kind {
+                                imp.is_private_trait = true;
+                            }
+                        }
+                    }
+                    children.push(impl_id);
                 }
             }
         }
@@ -870,6 +1143,9 @@ fn strip_item_prefixes(items: &mut ItemStore, id: ItemId, prefix: &str) {
         }
         ItemKind::Impl(mut imp) => {
             strip_prefix(&mut imp.self_type, prefix);
+            if let Some(ref mut trait_ref) = imp.trait_ref {
+                strip_prefix(trait_ref, prefix);
+            }
             let mids = imp.methods.clone();
             items.get_mut(id).kind = ItemKind::Impl(imp);
             for mid in mids { strip_method_prefixes(items, mid, prefix); }
@@ -895,8 +1171,14 @@ fn strip_method_prefixes(items: &mut ItemStore, mid: ItemId, prefix: &str) {
 
 fn strip_prefix(ty: &mut TypeRepr, prefix: &str) {
     if let TypeRepr::Path { first, rest, .. } = ty {
+        // Single-segment path with prefix embedded: "generics::Converter" → "Converter"
         if rest.is_empty() && first.starts_with(prefix) {
             *first = first[prefix.len()..].to_string();
+        }
+        // Multi-segment path where first segment is the module: ["generics", "Converter"] → ["Converter"]
+        let prefix_name = prefix.trim_end_matches("::");
+        if !rest.is_empty() && *first == prefix_name {
+            *first = rest.remove(0);
         }
     }
 }

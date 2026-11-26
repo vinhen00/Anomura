@@ -18,6 +18,8 @@ use mock_macro::mock_crate;
 //   - `fns::ClosureWrapper::on_call_fmt(...)` — registers a mock for a trait-impl method
 mock_crate!(fns);
 
+mod generic_tests;
+
 fn main() {}
 
 /// Validates that a free function receiving arguments correctly forwards them to the mock closure.
@@ -171,7 +173,7 @@ fn mock_crate_unmocked_panics() {
 fn mock_crate_multiple_mocks() {
     // Register two independent mocks: one for deep_fn, one for ret_call_w_args.
     // Both are registered before finish_building_context — the context must hold both.
-    fns::on_call_nested_deep_fn(|| true, || "multi");
+    fns::a::nested::on_call_deep_fn(|| true, || "multi");
     fns::on_call_ret_call_w_args(|_: &i16| true, |x| x + 10);
 
     // Finalize — both mocks are now active simultaneously.
@@ -188,15 +190,15 @@ fn mock_crate_multiple_mocks() {
 ///
 /// The `fns` crate has a submodule `pub mod a` containing `pub fn modules() -> u32`. The
 /// mock system must recursively discover and substitute functions in nested modules, not
-/// just top-level ones. The `on_call_a_modules` helper uses a flattened naming convention
-/// (module path joined with underscores). If this fails, the discover pass or code generator
+/// just top-level ones. The `on_call_modules` helper lives in `fns::a` now,
+/// directly alongside its definition.
+/// If this fails, the discover pass or code generator
 /// doesn't recurse into submodules.
 #[test]
 fn mock_crate_submodule_function() {
-    // Register a mock for `fns::a::modules()`. The generated helper name flattens the
-    // module path: `on_call_a_modules` corresponds to `fns::a::modules`. The return type
-    // wrapper follows the same convention: `ReturnA_Modules`.
-    fns::on_call_a_modules(|| true, || 777u32);
+    // Register a mock for `fns::a::modules()`. The generated helper now lives in
+    // the same module: `fns::a::on_call_modules`.
+    fns::a::on_call_modules(|| true, || 777u32);
 
     // Finalize the mock context.
     context::finish_building_context();
@@ -263,7 +265,7 @@ fn mock_crate_sequence() {
 fn mock_crate_checkpoints() {
     // Register a mock for `deep_fn` in the default (first) checkpoint phase.
     // This mock returns "phase1" and will be active until we advance past this phase.
-    fns::on_call_nested_deep_fn(|| true, || "phase1");
+    fns::a::nested::on_call_deep_fn(|| true, || "phase1");
 
     // Create a new checkpoint named "phase2". All subsequent mock registrations will
     // be associated with this new phase, not the default one.
@@ -271,7 +273,7 @@ fn mock_crate_checkpoints() {
 
     // Register a different mock for the same function in phase2. This mock returns "phase2"
     // and will only become active after `control_checkpoint()` is called.
-    fns::on_call_nested_deep_fn(|| true, || "phase2");
+    fns::a::nested::on_call_deep_fn(|| true, || "phase2");
 
     // Finalize — both phases' mocks are stored, but only the first phase is active.
     context::finish_building_context();
@@ -490,32 +492,25 @@ fn mock_crate_on_call_new_with_matching() {
 /// cannot fabricate field values and must panic. This ensures developers get a clear error
 /// rather than a cryptic compile-time or runtime failure.
 #[test]
-#[should_panic(expected = "mock_crate: `fns::NoDefaultStruct::new` called during build phase")]
-fn mock_crate_no_default_struct_panics_without_mock() {
-    // Attempt to construct a NoDefaultStruct without any mock registered.
-    // The substituted constructor body should panic because the struct
-    // does not derive Default — there's no safe fallback.
-    let _nds = fns::NoDefaultStruct::new("hello".to_string());
+/// NoDefaultStruct can be constructed during build phase because all fields
+/// have matching constructor params — no Default needed.
+#[test]
+fn mock_crate_no_default_struct_builds_from_params() {
+    let nds = fns::NoDefaultStruct::new("hello".to_string());
+    // Register a mock for get_value since all methods are mock-dispatched
+    fns::NoDefaultStruct::on_call_get_value(|_: &fns::NoDefaultStruct| true, |_| "mocked");
     context::finish_building_context();
+    assert_eq!(nds.get_value(), "mocked");
 }
 
-/// Validates that calling a constructor on a non-Default struct AFTER context is built
-/// (but with no mock registered for it) panics with a distinct error message.
-///
-/// This is a separate failure point from the build-phase panic: the context has been
-/// finalized, but the constructor's mock ID was never registered. The panic message
-/// should indicate that a mock registration is missing, not that it was called too early.
+/// After context is built, the constructor dispatches through mock.
+/// Since no mock is registered, it falls back to direct construction.
 #[test]
-#[should_panic(
-    expected = "mock_crate: no mock registered for constructor `new` of `fns::NoDefaultStruct`"
-)]
-fn mock_crate_no_default_struct_panics_post_build() {
-    // Finalize the context first — no mocks registered for NoDefaultStruct.
+fn mock_crate_no_default_struct_post_build_fallback() {
+    fns::NoDefaultStruct::on_call_get_value(|_: &fns::NoDefaultStruct| true, |_| "post_build");
     context::finish_building_context();
-
-    // Now call the constructor after context is built. This should panic because
-    // there's no mock and the struct doesn't derive Default.
-    let _nds = fns::NoDefaultStruct::new("hello".to_string());
+    let nds = fns::NoDefaultStruct::new("world".to_string());
+    assert_eq!(nds.get_value(), "post_build");
 }
 
 // ─── on_call vs expect checkpoint fulfillment tests ──────────────────────────

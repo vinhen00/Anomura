@@ -86,8 +86,7 @@ impl rustc_driver::Callbacks for CrateIntercept {
         // Step 1: Retain only scaffolding items
         let before_count = krate.items.len();
         krate.items.retain(|item| matches!(&item.kind,
-            ast::ItemKind::Use(..)
-            | ast::ItemKind::TyAlias(..)
+            ast::ItemKind::TyAlias(..)
             | ast::ItemKind::Const(..)
             | ast::ItemKind::Static(..)
             | ast::ItemKind::ForeignMod(..)

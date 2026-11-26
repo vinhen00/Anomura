@@ -157,4 +157,22 @@ ImplicitSelfKind::None + !self → Receiver::None
 ### Compilation status
 - `cargo check -p anomura_driver` ✅ (warnings only)
 - `cargo check -p anomura_plugins` ✅ (clean)
-- e2e tests: not run this session
+- e2e tests: 21 pass, 4 fail (pre-existing has_default() regression from TraitImplInfo removal)
+- Generic definitions in `test-suite/fns/src/generics.rs` compile through the full mock pipeline
+
+### Additional fixes from testing (Part 3b)
+
+| Fix | Description |
+|-----|-------------|
+| `gen_fn_wrappers_with_prefix` missing generics | Applied same generics treatment as `gen_fn_wrappers` |
+| `is_constructor` didn't match generic return types | Added `starts_with(struct_name + "<")` check |
+| `strip_prefix` didn't handle multi-segment paths | Added segment-removal for `["generics", "Converter"]` style paths |
+| Trait impl `trait_ref` not stripped in submodules | Added `strip_prefix` call for `imp.trait_ref` |
+| Struct literal in `gen_public_struct` had generics | Split into `struct_path` (bare) and `struct_type` (with generics) |
+| `to_source()` used in type-application positions | Added `GenericParams::to_args()` — renders `<T>` not `<T: Clone>` |
+| `PublicFoo<T: Clone>` in impl for-clause | Use `to_args()` for type-application, `to_source()` for declarations |
+
+### Known limitations (not fixed)
+- Methods returning module-local types with different generic args (e.g., `Pair::swap() -> Pair<B, A>`) produce unqualified type names in root wrappers
+- `has_default()` always returns false — constructor tests that depend on Default detection fail (4 tests)
+- Tuple struct `adt_mock_id` not accessible by field name
