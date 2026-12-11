@@ -147,6 +147,8 @@ pub enum ItemKind {
     Method(MethodData),
     /// An associated type declaration (in a trait) or binding (in an impl).
     AssociatedType(AssociatedTypeData),
+    /// A type alias (`type Foo = Bar;`).
+    TypeAlias(TypeAliasData),
 }
 
 // ---------------------------------------------------------------------------
@@ -158,6 +160,9 @@ pub enum ItemKind {
 pub struct ModuleData {
     /// All direct child items (structs, enums, functions, impls, submodules, etc.).
     pub children: Vec<ItemId>,
+    /// Raw use statement source strings to emit in the generated module.
+    /// Preserves the original crate's import structure.
+    pub use_statements: Vec<String>,
 }
 
 /// The structural kind of a struct.
@@ -284,6 +289,8 @@ pub struct ImplData {
     pub self_type: TypeRepr,
     /// Short name for matching (e.g., "Foo").
     pub self_type_name: String,
+    /// ItemId of the struct/enum this impl targets, if found in the model.
+    pub self_type_id: Option<ItemId>,
     /// If this is a trait impl, the trait reference; `None` for inherent impls.
     pub trait_ref: Option<TypeRepr>,
     /// Short trait name (e.g., "Display").
@@ -320,6 +327,15 @@ pub struct AssociatedTypeData {
     pub bounds: Vec<Bound>,
     /// Concrete type (for bindings in impls), e.g., `type Item = u32`.
     pub ty: Option<TypeRepr>,
+}
+
+/// Data for `ItemKind::TypeAlias`.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct TypeAliasData {
+    /// Generic parameters, e.g., `type Foo<T: Clone> = ...`.
+    pub generics: GenericParams,
+    /// The aliased type, e.g., `Box<dyn Error + Send + Sync>` for `type BoxError = Box<dyn Error + Send + Sync>`.
+    pub target: TypeRepr,
 }
 
 // ---------------------------------------------------------------------------

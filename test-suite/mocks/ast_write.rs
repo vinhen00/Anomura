@@ -26,7 +26,7 @@ pub fn on_call_ref_param(condition: impl Fn(&&u32) -> bool + 'static,
     ret: impl Fn(&u32) -> () + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_ref_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&u32,)|
                     {
                         if condition(&input.0) {
@@ -36,8 +36,8 @@ pub fn on_call_ref_param(condition: impl Fn(&&u32) -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(&u32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(&u32,)>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -47,11 +47,11 @@ pub fn expect_ref_param(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_ref_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&u32,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(&u32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(&u32,),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -65,7 +65,7 @@ pub fn sequence_ref_param(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_ref_param".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&u32,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(&u32,),
                 ()>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -95,8 +95,8 @@ pub struct ReturnCons_param(pub context::ReturnValDoublePointer);
 impl ReturnCons_param {
     pub fn from_fn(closure: impl Fn(std::boxed::Box<u32>) -> () + 'static)
         -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(std::boxed::Box<u32>,),
-                    ()>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -106,7 +106,7 @@ impl PredicateCons_param {
             -> context::errors::PredicateResult<()> + 'static) -> Self {
         let mock_id = context::MockId::new_fn("fns_cons_param");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(std::boxed::Box<u32>,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(std::boxed::Box<u32>,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(std::boxed::Box<u32>,)>(&mock_id,
                 cond))
@@ -118,7 +118,7 @@ pub fn on_call_cons_param(condition:
     ret: impl Fn(std::boxed::Box<u32>) -> () + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_cons_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(std::boxed::Box<u32>,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(std::boxed::Box<u32>,)|
                     {
                         if condition(&input.0) {
@@ -128,8 +128,8 @@ pub fn on_call_cons_param(condition:
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(std::boxed::Box<u32>,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(std::boxed::Box<u32>,)>(&mock_id, cond, ret_ptr,
             None).unwrap();
 }
@@ -141,11 +141,11 @@ pub fn expect_cons_param(condition:
     modifier: context::TimesModifier, checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_cons_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(std::boxed::Box<u32>,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(std::boxed::Box<u32>,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(std::boxed::Box<u32>,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(std::boxed::Box<u32>,),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -160,7 +160,7 @@ pub fn sequence_cons_param(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_cons_param".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(std::boxed::Box<u32>,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(std::boxed::Box<u32>,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(std::boxed::Box<u32>,),
                 ()>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -191,8 +191,8 @@ pub struct ReturnForeign(pub context::ReturnValDoublePointer);
 
 impl ReturnForeign {
     pub fn from_fn(closure: impl Fn() -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -202,7 +202,7 @@ impl PredicateForeign {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_foreign");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -212,8 +212,7 @@ pub fn on_call_foreign(condition: impl Fn() -> bool + 'static,
     ret: impl Fn() -> () + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_foreign".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -222,8 +221,7 @@ pub fn on_call_foreign(condition: impl Fn() -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                ()>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -233,11 +231,10 @@ pub fn expect_foreign(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_foreign".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                ()>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -250,8 +247,8 @@ pub fn sequence_foreign(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_foreign".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 ()>(&mock_id, cond, Some(Box::new(move |()| ret())), seq_name,
             index, None).unwrap();
@@ -289,8 +286,8 @@ pub struct ReturnRet_call_w_args(pub context::ReturnValDoublePointer);
 
 impl ReturnRet_call_w_args {
     pub fn from_fn(closure: impl Fn(i16) -> i16 + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(i16,),
-                    i16>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -300,7 +297,7 @@ impl PredicateRet_call_w_args {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_ret_call_w_args");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(i16,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(i16,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(i16,)>(&mock_id, cond))
     }
@@ -310,7 +307,7 @@ pub fn on_call_ret_call_w_args(condition: impl Fn(&i16) -> bool + 'static,
     ret: impl Fn(i16) -> i16 + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_ret_call_w_args".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i16,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i16,)|
                     {
                         if condition(&input.0) {
@@ -320,8 +317,8 @@ pub fn on_call_ret_call_w_args(condition: impl Fn(&i16) -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(i16,),
-                i16>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(i16,)>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -331,11 +328,11 @@ pub fn expect_ret_call_w_args(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_ret_call_w_args".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i16,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i16,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(i16,),
-                i16>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(i16,),
                 i16>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -349,7 +346,7 @@ pub fn sequence_ret_call_w_args(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_ret_call_w_args".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i16,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i16,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(i16,),
                 i16>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -384,7 +381,7 @@ pub fn on_call_ret_param(condition: impl Fn(&&mut u32) -> bool + 'static,
     ret: impl Fn(&mut u32) -> () + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_ret_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&mut u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&mut u32,)|
                     {
                         if condition(&input.0) {
@@ -394,8 +391,8 @@ pub fn on_call_ret_param(condition: impl Fn(&&mut u32) -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(&mut u32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(&mut u32,)>(&mock_id, cond, ret_ptr,
             None).unwrap();
 }
@@ -406,11 +403,11 @@ pub fn expect_ret_param(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_ret_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&mut u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&mut u32,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(&mut u32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(&mut u32,),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -424,7 +421,7 @@ pub fn sequence_ret_param(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_ret_param".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(&mut u32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(&mut u32,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(&mut u32,),
                 ()>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -452,8 +449,8 @@ pub mod a {
     pub struct ReturnModules(pub context::ReturnValDoublePointer);
     impl ReturnModules {
         pub fn from_fn(closure: impl Fn() -> u32 + 'static) -> Self {
-            Self(context::ReturnValDoublePointer::from_fn::<(),
-                        u32>(Box::new(move |()| closure())))
+            Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                            closure())))
         }
     }
     impl PredicateModules {
@@ -462,7 +459,7 @@ pub mod a {
             -> Self {
             let mock_id = context::MockId::new_fn("fns_a_modules");
             let cond =
-                context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &()| closure()));
             Self(context::Predicate::create_single::<()>(&mock_id, cond))
         }
@@ -471,7 +468,7 @@ pub mod a {
         ret: impl Fn() -> u32 + 'static) {
         let mock_id = context::MockId::new_fn(&"fns_a_modules".to_string());
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()|
                         {
                             if condition() {
@@ -481,8 +478,8 @@ pub mod a {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(),
-                    u32>(Box::new(move |()| ret()));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        ret()));
         context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
     }
     pub fn expect_modules(condition:
@@ -491,11 +488,11 @@ pub mod a {
         checkpoint: Option<&str>) {
         let mock_id = context::MockId::new_fn(&"fns_a_modules".to_string());
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| condition()));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(),
-                    u32>(Box::new(move |()| ret()));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        ret()));
         context::add_expectation::<(),
                     u32>(&mock_id, cond, Some(ret_ptr),
                 checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -508,7 +505,7 @@ pub mod a {
         let mock_id = context::MockId::new_fn(&"fns_a_modules".to_string());
         let _ = context::register_mock(&mock_id);
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| condition()));
         context::add_expectation_to_sequence::<(),
                     u32>(&mock_id, cond, Some(Box::new(move |()| ret())),
@@ -540,8 +537,8 @@ pub mod a {
         impl ReturnDeep_fn {
             pub fn from_fn(closure: impl Fn() -> &'static str + 'static)
                 -> Self {
-                Self(context::ReturnValDoublePointer::from_fn::<(),
-                            &'static str>(Box::new(move |()| closure())))
+                Self(context::ReturnValDoublePointer::from_fn(Box::new(move
+                                |()| closure())))
             }
         }
         impl PredicateDeep_fn {
@@ -550,7 +547,7 @@ pub mod a {
                 -> Self {
                 let mock_id = context::MockId::new_fn("fns_a_nested_deep_fn");
                 let cond =
-                    context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+                    context::ConditionDoublePointer::from_fn(Box::new(move
                                 |input: &()| closure()));
                 Self(context::Predicate::create_single::<()>(&mock_id, cond))
             }
@@ -560,7 +557,7 @@ pub mod a {
             let mock_id =
                 context::MockId::new_fn(&"fns_a_nested_deep_fn".to_string());
             let cond =
-                context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &()|
                             {
                                 if condition() {
@@ -570,8 +567,8 @@ pub mod a {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(),
-                        &'static str>(Box::new(move |()| ret()));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                            ret()));
             context::add_on_call::<()>(&mock_id, cond, ret_ptr,
                     None).unwrap();
         }
@@ -582,11 +579,11 @@ pub mod a {
             let mock_id =
                 context::MockId::new_fn(&"fns_a_nested_deep_fn".to_string());
             let cond =
-                context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &()| condition()));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(),
-                        &'static str>(Box::new(move |()| ret()));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                            ret()));
             context::add_expectation::<(),
                         &'static str>(&mock_id, cond, Some(ret_ptr),
                     checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -600,7 +597,7 @@ pub mod a {
                 context::MockId::new_fn(&"fns_a_nested_deep_fn".to_string());
             let _ = context::register_mock(&mock_id);
             let cond =
-                context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &()| condition()));
             context::add_expectation_to_sequence::<(),
                         &'static str>(&mock_id, cond,
@@ -675,8 +672,8 @@ pub mod a {
         impl ReturnInnerNew {
             pub fn from_fn(closure: impl Fn(i32) -> PublicInner + 'static)
                 -> Self {
-                Self(context::ReturnValDoublePointer::from_fn::<(i32,),
-                            PublicInner>(Box::new(move |(_0,)| closure(_0))))
+                Self(context::ReturnValDoublePointer::from_fn(Box::new(move
+                                |(_0,)| closure(_0))))
             }
         }
         impl PredicateInnerNew {
@@ -687,7 +684,7 @@ pub mod a {
                     context::MockId::new_adt_static("fns_a_nested_Inner",
                         "new");
                 let cond =
-                    context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+                    context::ConditionDoublePointer::from_fn(Box::new(move
                                 |input: &(i32,)| closure(&input.0)));
                 Self(context::Predicate::create_single::<(i32,)>(&mock_id,
                         cond))
@@ -703,7 +700,7 @@ pub mod a {
                     context::AdtId::new("fns_a_nested_Inner",
                         context::AdtIdNumber::default());
                 let cond =
-                    context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+                    context::ConditionDoublePointer::from_fn(Box::new(move
                                 |input: &(i32,)|
                                 {
                                     if condition(&input.0) {
@@ -711,8 +708,8 @@ pub mod a {
                                     } else { Err("on_call condition failed for new".into()) }
                                 }));
                 let ret_ptr =
-                    context::ReturnValDoublePointer::from_fn::<(i32,),
-                            PublicInner>(Box::new(move |(_0,)| ret(_0)));
+                    context::ReturnValDoublePointer::from_fn(Box::new(move
+                                |(_0,)| ret(_0)));
                 context::add_method_on_call::<(i32,)>(&object_mock_id, "new",
                         &mock_id, cond, ret_ptr, None).unwrap();
             }
@@ -728,7 +725,7 @@ pub mod a {
                     context::AdtId::new("fns_a_nested_Inner",
                         context::AdtIdNumber::default());
                 let cond =
-                    context::ConditionDoublePointer::from_fn::<(&Inner,)>(Box::new(move
+                    context::ConditionDoublePointer::from_fn(Box::new(move
                                 |input: &(&Inner,)|
                                 {
                                     if condition(input.0) {
@@ -736,8 +733,8 @@ pub mod a {
                                     } else { Err("on_call condition failed for double".into()) }
                                 }));
                 let ret_ptr =
-                    context::ReturnValDoublePointer::from_fn::<(&Inner,),
-                            i32>(Box::new(move |(_self,)| ret(_self)));
+                    context::ReturnValDoublePointer::from_fn(Box::new(move
+                                |(_self,)| ret(_self)));
                 context::add_method_on_call::<(&Inner,)>(&object_mock_id,
                         "double", &mock_id, cond, ret_ptr, None).unwrap();
             }
@@ -753,7 +750,7 @@ pub mod a {
                     context::AdtId::new("fns_a_nested_Inner",
                         context::AdtIdNumber::default());
                 let cond =
-                    context::ConditionDoublePointer::from_fn::<(&Inner,)>(Box::new(move
+                    context::ConditionDoublePointer::from_fn(Box::new(move
                                 |input: &(&Inner,)|
                                 {
                                     if condition(input.0) {
@@ -763,8 +760,8 @@ pub mod a {
                                     }
                                 }));
                 let ret_ptr =
-                    context::ReturnValDoublePointer::from_fn::<(&Inner,),
-                            i32>(Box::new(move |(_self,)| ret(_self)));
+                    context::ReturnValDoublePointer::from_fn(Box::new(move
+                                |(_self,)| ret(_self)));
                 context::add_method_on_call::<(&Inner,)>(&object_mock_id,
                         "tripple", &mock_id, cond, ret_ptr, None).unwrap();
             }
@@ -794,8 +791,8 @@ pub struct ReturnReturn_panic(pub context::ReturnValDoublePointer);
 
 impl ReturnReturn_panic {
     pub fn from_fn(closure: impl Fn() -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -805,7 +802,7 @@ impl PredicateReturn_panic {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_return_panic");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -815,8 +812,7 @@ pub fn on_call_return_panic(condition: impl Fn() -> bool + 'static,
     ret: impl Fn() -> () + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_return_panic".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -825,8 +821,7 @@ pub fn on_call_return_panic(condition: impl Fn() -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                ()>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -836,11 +831,10 @@ pub fn expect_return_panic(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_return_panic".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                ()>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -853,8 +847,8 @@ pub fn sequence_return_panic(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_return_panic".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 ()>(&mock_id, cond, Some(Box::new(move |()| ret())), seq_name,
             index, None).unwrap();
@@ -888,8 +882,8 @@ pub struct ReturnClosure_param(pub context::ReturnValDoublePointer);
 impl ReturnClosure_param {
     pub fn from_fn(closure: impl Fn(ClosureWrapper) -> u32 + 'static)
         -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(ClosureWrapper,),
-                    u32>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -899,7 +893,7 @@ impl PredicateClosure_param {
             'static) -> Self {
         let mock_id = context::MockId::new_fn("fns_closure_param");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(ClosureWrapper,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(ClosureWrapper,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(ClosureWrapper,)>(&mock_id,
                 cond))
@@ -911,7 +905,7 @@ pub fn on_call_closure_param(condition:
     ret: impl Fn(ClosureWrapper) -> u32 + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_closure_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(ClosureWrapper,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(ClosureWrapper,)|
                     {
                         if condition(&input.0) {
@@ -921,8 +915,8 @@ pub fn on_call_closure_param(condition:
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(ClosureWrapper,),
-                u32>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(ClosureWrapper,)>(&mock_id, cond, ret_ptr,
             None).unwrap();
 }
@@ -933,11 +927,11 @@ pub fn expect_closure_param(condition:
     modifier: context::TimesModifier, checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_closure_param".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(ClosureWrapper,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(ClosureWrapper,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(ClosureWrapper,),
-                u32>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(ClosureWrapper,),
                 u32>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -951,7 +945,7 @@ pub fn sequence_closure_param(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_closure_param".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(ClosureWrapper,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(ClosureWrapper,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(ClosureWrapper,),
                 u32>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -981,8 +975,8 @@ pub struct ReturnMatch_combination(pub context::ReturnValDoublePointer);
 
 impl ReturnMatch_combination {
     pub fn from_fn(closure: impl Fn(i32) -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(i32,),
-                    ()>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -992,7 +986,7 @@ impl PredicateMatch_combination {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_match_combination");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(i32,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(i32,)>(&mock_id, cond))
     }
@@ -1003,7 +997,7 @@ pub fn on_call_match_combination(condition: impl Fn(&i32) -> bool + 'static,
     let mock_id =
         context::MockId::new_fn(&"fns_match_combination".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i32,)|
                     {
                         if condition(&input.0) {
@@ -1013,8 +1007,8 @@ pub fn on_call_match_combination(condition: impl Fn(&i32) -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(i32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_on_call::<(i32,)>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -1025,11 +1019,11 @@ pub fn expect_match_combination(condition:
     let mock_id =
         context::MockId::new_fn(&"fns_match_combination".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i32,)| condition(&input.0)));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(i32,),
-                ()>(Box::new(move |(_0,)| ret(_0)));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                    ret(_0)));
     context::add_expectation::<(i32,),
                 ()>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1044,7 +1038,7 @@ pub fn sequence_match_combination(seq_name: &str, index: usize,
         context::MockId::new_fn(&"fns_match_combination".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<(i32,)>(Box::new(move
+        context::ConditionDoublePointer::from_fn(Box::new(move
                     |input: &(i32,)| condition(&input.0)));
     context::add_expectation_to_sequence::<(i32,),
                 ()>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -1081,8 +1075,8 @@ pub struct ReturnMacro_generated_add(pub context::ReturnValDoublePointer);
 
 impl ReturnMacro_generated_add {
     pub fn from_fn(closure: impl Fn() -> u32 + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    u32>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -1092,7 +1086,7 @@ impl PredicateMacro_generated_add {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_macro_generated_add");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -1103,8 +1097,7 @@ pub fn on_call_macro_generated_add(condition: impl Fn() -> bool + 'static,
     let mock_id =
         context::MockId::new_fn(&"fns_macro_generated_add".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -1113,8 +1106,7 @@ pub fn on_call_macro_generated_add(condition: impl Fn() -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -1125,11 +1117,10 @@ pub fn expect_macro_generated_add(condition:
     let mock_id =
         context::MockId::new_fn(&"fns_macro_generated_add".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 u32>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1143,8 +1134,8 @@ pub fn sequence_macro_generated_add(seq_name: &str, index: usize,
         context::MockId::new_fn(&"fns_macro_generated_add".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 u32>(&mock_id, cond, Some(Box::new(move |()| ret())),
             seq_name, index, None).unwrap();
@@ -1173,8 +1164,8 @@ pub struct ReturnMacro_generated_greeting(pub context::ReturnValDoublePointer);
 
 impl ReturnMacro_generated_greeting {
     pub fn from_fn(closure: impl Fn() -> &'static str + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    &'static str>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -1184,7 +1175,7 @@ impl PredicateMacro_generated_greeting {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_macro_generated_greeting");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -1196,8 +1187,7 @@ pub fn on_call_macro_generated_greeting(condition:
     let mock_id =
         context::MockId::new_fn(&"fns_macro_generated_greeting".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -1206,8 +1196,7 @@ pub fn on_call_macro_generated_greeting(condition:
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                &'static str>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -1218,11 +1207,10 @@ pub fn expect_macro_generated_greeting(condition:
     let mock_id =
         context::MockId::new_fn(&"fns_macro_generated_greeting".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                &'static str>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 &'static str>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1236,8 +1224,8 @@ pub fn sequence_macro_generated_greeting(seq_name: &str, index: usize,
         context::MockId::new_fn(&"fns_macro_generated_greeting".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 &'static str>(&mock_id, cond, Some(Box::new(move |()| ret())),
             seq_name, index, None).unwrap();
@@ -1269,8 +1257,8 @@ pub struct ReturnMagic_number(pub context::ReturnValDoublePointer);
 
 impl ReturnMagic_number {
     pub fn from_fn(closure: impl Fn() -> u32 + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    u32>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -1280,7 +1268,7 @@ impl PredicateMagic_number {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_magic_number");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -1290,8 +1278,7 @@ pub fn on_call_magic_number(condition: impl Fn() -> bool + 'static,
     ret: impl Fn() -> u32 + 'static) {
     let mock_id = context::MockId::new_fn(&"fns_magic_number".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -1300,8 +1287,7 @@ pub fn on_call_magic_number(condition: impl Fn() -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -1311,11 +1297,10 @@ pub fn expect_magic_number(condition:
     checkpoint: Option<&str>) {
     let mock_id = context::MockId::new_fn(&"fns_magic_number".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 u32>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1328,8 +1313,8 @@ pub fn sequence_magic_number(seq_name: &str, index: usize,
     let mock_id = context::MockId::new_fn(&"fns_magic_number".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 u32>(&mock_id, cond, Some(Box::new(move |()| ret())),
             seq_name, index, None).unwrap();
@@ -1358,8 +1343,8 @@ pub struct ReturnMagic_number_doubled(pub context::ReturnValDoublePointer);
 
 impl ReturnMagic_number_doubled {
     pub fn from_fn(closure: impl Fn() -> u32 + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    u32>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -1369,7 +1354,7 @@ impl PredicateMagic_number_doubled {
         -> Self {
         let mock_id = context::MockId::new_fn("fns_magic_number_doubled");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -1380,8 +1365,7 @@ pub fn on_call_magic_number_doubled(condition: impl Fn() -> bool + 'static,
     let mock_id =
         context::MockId::new_fn(&"fns_magic_number_doubled".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()|
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
                     {
                         if condition() {
                             Ok(())
@@ -1390,8 +1374,7 @@ pub fn on_call_magic_number_doubled(condition: impl Fn() -> bool + 'static,
                         }
                     }));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_on_call::<()>(&mock_id, cond, ret_ptr, None).unwrap();
 }
 
@@ -1402,11 +1385,10 @@ pub fn expect_magic_number_doubled(condition:
     let mock_id =
         context::MockId::new_fn(&"fns_magic_number_doubled".to_string());
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     let ret_ptr =
-        context::ReturnValDoublePointer::from_fn::<(),
-                u32>(Box::new(move |()| ret()));
+        context::ReturnValDoublePointer::from_fn(Box::new(move |()| ret()));
     context::add_expectation::<(),
                 u32>(&mock_id, cond, Some(ret_ptr),
             checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1420,8 +1402,8 @@ pub fn sequence_magic_number_doubled(seq_name: &str, index: usize,
         context::MockId::new_fn(&"fns_magic_number_doubled".to_string());
     let _ = context::register_mock(&mock_id);
     let cond =
-        context::ConditionDoublePointer::from_fn::<()>(Box::new(move
-                    |input: &()| condition()));
+        context::ConditionDoublePointer::from_fn(Box::new(move |input: &()|
+                    condition()));
     context::add_expectation_to_sequence::<(),
                 u32>(&mock_id, cond, Some(Box::new(move |()| ret())),
             seq_name, index, None).unwrap();
@@ -1453,7 +1435,7 @@ pub mod generics {
             context::MockId::new_fn(&format!("fns_generics_transform_{}",
                         std::any::type_name::<T>()));
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)|
                         {
                             if condition(&input.0) {
@@ -1463,8 +1445,8 @@ pub mod generics {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(T,),
-                    T>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_on_call::<(T,)>(&mock_id, cond, ret_ptr, None).unwrap();
     }
     pub fn expect_transform<T: Clone>(condition:
@@ -1475,11 +1457,11 @@ pub mod generics {
             context::MockId::new_fn(&format!("fns_generics_transform_{}",
                         std::any::type_name::<T>()));
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)| condition(&input.0)));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(T,),
-                    T>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_expectation::<(T,),
                     T>(&mock_id, cond, Some(ret_ptr),
                 checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1494,7 +1476,7 @@ pub mod generics {
                         std::any::type_name::<T>()));
         let _ = context::register_mock(&mock_id);
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)| condition(&input.0)));
         context::add_expectation_to_sequence::<(T,),
                     T>(&mock_id, cond, Some(Box::new(move |(_0,)| ret(_0))),
@@ -1528,7 +1510,7 @@ pub mod generics {
             context::MockId::new_fn(&format!("fns_generics_display_clone_{}",
                         std::any::type_name::<T>()));
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)|
                         {
                             if condition(&input.0) {
@@ -1538,8 +1520,8 @@ pub mod generics {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(T,),
-                    std::string::String>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_on_call::<(T,)>(&mock_id, cond, ret_ptr, None).unwrap();
     }
     pub fn expect_display_clone<T: std::fmt::Display +
@@ -1552,11 +1534,11 @@ pub mod generics {
             context::MockId::new_fn(&format!("fns_generics_display_clone_{}",
                         std::any::type_name::<T>()));
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)| condition(&input.0)));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(T,),
-                    std::string::String>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_expectation::<(T,),
                     std::string::String>(&mock_id, cond, Some(ret_ptr),
                 checkpoint.map(|s| context::CheckpointName(s.to_string())),
@@ -1573,7 +1555,7 @@ pub mod generics {
                         std::any::type_name::<T>()));
         let _ = context::register_mock(&mock_id);
         let cond =
-            context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(T,)| condition(&input.0)));
         context::add_expectation_to_sequence::<(T,),
                     std::string::String>(&mock_id, cond,
@@ -1739,7 +1721,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(T,)|
                             {
                                 if condition(&input.0) {
@@ -1747,8 +1729,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(T,),
-                        PublicWrapper<T>>(Box::new(move |(_0,)| ret(_0)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                            ret(_0)));
             context::add_method_on_call::<(T,)>(&object_mock_id, "new",
                     &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -1767,7 +1749,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&Wrapper<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&Wrapper<T>,)|
                             {
                                 if condition(input.0) {
@@ -1775,8 +1757,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for get".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&Wrapper<T>,),
-                        &T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&Wrapper<T>,)>(&object_mock_id,
                     "get", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -1796,7 +1778,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Wrapper<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Wrapper<T>,)|
                             {
                                 if condition(&input.0) {
@@ -1806,8 +1788,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(Wrapper<T>,),
-                        T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(Wrapper<T>,)>(&object_mock_id,
                     "into_inner", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -1851,7 +1833,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&Wrapper<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&Wrapper<T>,)|
                             {
                                 if condition(input.0) {
@@ -1861,8 +1843,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&Wrapper<T>,),
-                        std::string::String>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&Wrapper<T>,)>(&object_mock_id,
                     "display", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -1934,16 +1916,16 @@ pub mod generics {
                             std::any::type_name::<B>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(A,
-                        B)>(Box::new(move |input: &(A, B)|
+                context::ConditionDoublePointer::from_fn(Box::new(move
+                            |input: &(A, B)|
                             {
                                 if condition(&input.0, &input.1) {
                                     Ok(())
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(A, B),
-                        PublicPair<A, B>>(Box::new(move |(_0, _1)| ret(_0, _1)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_0, _1)| ret(_0, _1)));
             context::add_method_on_call::<(A,
                         B)>(&object_mock_id, "new", &mock_id, cond, ret_ptr,
                     None).unwrap();
@@ -1966,16 +1948,16 @@ pub mod generics {
                             std::any::type_name::<B>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Pair<A,
-                        B>,)>(Box::new(move |input: &(Pair<A, B>,)|
+                context::ConditionDoublePointer::from_fn(Box::new(move
+                            |input: &(Pair<A, B>,)|
                             {
                                 if condition(&input.0) {
                                     Ok(())
                                 } else { Err("on_call condition failed for swap".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(Pair<A, B>,),
-                        Pair<B, A>>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(Pair<A,
                         B>,)>(&object_mock_id, "swap", &mock_id, cond, ret_ptr,
                     None).unwrap();
@@ -2040,7 +2022,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(T,)|
                             {
                                 if condition(&input.0) {
@@ -2048,8 +2030,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(T,),
-                        PublicBounded<T>>(Box::new(move |(_0,)| ret(_0)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                            ret(_0)));
             context::add_method_on_call::<(T,)>(&object_mock_id, "new",
                     &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2069,7 +2051,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&Bounded<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&Bounded<T>,)|
                             {
                                 if condition(input.0) {
@@ -2077,8 +2059,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for cloned".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&Bounded<T>,),
-                        T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&Bounded<T>,)>(&object_mock_id,
                     "cloned", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2148,7 +2130,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(T,)|
                             {
                                 if condition(&input.0) {
@@ -2156,8 +2138,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(T,),
-                        PublicWhereClauseStruct<T>>(Box::new(move |(_0,)| ret(_0)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                            ret(_0)));
             context::add_method_on_call::<(T,)>(&object_mock_id, "new",
                     &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2180,7 +2162,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&WhereClauseStruct<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&WhereClauseStruct<T>,)|
                             {
                                 if condition(input.0) {
@@ -2190,8 +2172,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&WhereClauseStruct<T>,),
-                        std::string::String>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&WhereClauseStruct<T>,)>(&object_mock_id,
                     "debug_str", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2293,7 +2275,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(T,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(T,)|
                             {
                                 if condition(&input.0) {
@@ -2301,8 +2283,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(T,),
-                        PublicTracked<T>>(Box::new(move |(_0,)| ret(_0)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                            ret(_0)));
             context::add_method_on_call::<(T,)>(&object_mock_id, "new",
                     &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2323,7 +2305,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&Tracked<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&Tracked<T>,)|
                             {
                                 if condition(input.0) {
@@ -2333,8 +2315,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&Tracked<T>,),
-                        &T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&Tracked<T>,)>(&object_mock_id,
                     "get_value", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2355,7 +2337,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Tracked<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Tracked<T>,)|
                             {
                                 if condition(&input.0) {
@@ -2363,8 +2345,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for take".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(Tracked<T>,),
-                        T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(Tracked<T>,)>(&object_mock_id,
                     "take", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2430,7 +2412,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&MaybeOwned<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&MaybeOwned<T>,)|
                             {
                                 if condition(input.0) {
@@ -2440,8 +2422,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&MaybeOwned<T>,),
-                        bool>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&MaybeOwned<T>,)>(&object_mock_id,
                     "is_empty", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2462,7 +2444,7 @@ pub mod generics {
                             format!("_{}", std::any::type_name::<T>())),
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(MaybeOwned<T>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(MaybeOwned<T>,)|
                             {
                                 if condition(&input.0) {
@@ -2470,8 +2452,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for unwrap".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(MaybeOwned<T>,),
-                        T>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(MaybeOwned<T>,)>(&object_mock_id,
                     "unwrap", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2508,7 +2490,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_Wrapper",
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&Wrapper<u32>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&Wrapper<u32>,)|
                             {
                                 if condition(input.0) {
@@ -2518,8 +2500,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&Wrapper<u32>,),
-                        std::string::String>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&Wrapper<u32>,)>(&object_mock_id,
                     "convert", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2577,10 +2559,8 @@ pub mod generics {
         pub fn from_fn(closure:
                 impl Fn(Tracked<u32>, std::string::String)
                 -> PublicAllPubTrackable + 'static) -> Self {
-            Self(context::ReturnValDoublePointer::from_fn::<(Tracked<u32>,
-                        std::string::String),
-                        PublicAllPubTrackable>(Box::new(move |(_0, _1)|
-                            closure(_0, _1))))
+            Self(context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_0, _1)| closure(_0, _1))))
         }
     }
     impl PredicateAllPubTrackableNew {
@@ -2591,8 +2571,7 @@ pub mod generics {
                 context::MockId::new_adt_static("fns_generics_AllPubTrackable",
                     "new");
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Tracked<u32>,
-                        std::string::String)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Tracked<u32>, std::string::String)|
                             closure(&input.0, &input.1)));
             Self(context::Predicate::create_single::<(Tracked<u32>,
@@ -2613,8 +2592,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_AllPubTrackable",
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Tracked<u32>,
-                        std::string::String)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Tracked<u32>, std::string::String)|
                             {
                                 if condition(&input.0, &input.1) {
@@ -2622,10 +2600,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(Tracked<u32>,
-                        std::string::String),
-                        PublicAllPubTrackable>(Box::new(move |(_0, _1)|
-                            ret(_0, _1)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_0, _1)| ret(_0, _1)));
             context::add_method_on_call::<(Tracked<u32>,
                         std::string::String)>(&object_mock_id, "new", &mock_id,
                     cond, ret_ptr, None).unwrap();
@@ -2642,7 +2618,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_AllPubTrackable",
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&AllPubTrackable,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&AllPubTrackable,)|
                             {
                                 if condition(input.0) {
@@ -2652,8 +2628,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&AllPubTrackable,),
-                        &str>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&AllPubTrackable,)>(&object_mock_id,
                     "get_label", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2714,8 +2690,8 @@ pub mod generics {
         pub fn from_fn(closure:
                 impl Fn(Tracked<i32>) -> PublicMixedWrapper + 'static)
             -> Self {
-            Self(context::ReturnValDoublePointer::from_fn::<(Tracked<i32>,),
-                        PublicMixedWrapper>(Box::new(move |(_0,)| closure(_0))))
+            Self(context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_0,)| closure(_0))))
         }
     }
     impl PredicateMixedWrapperNew {
@@ -2726,7 +2702,7 @@ pub mod generics {
                 context::MockId::new_adt_static("fns_generics_MixedWrapper",
                     "new");
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Tracked<i32>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Tracked<i32>,)| closure(&input.0)));
             Self(context::Predicate::create_single::<(Tracked<i32>,)>(&mock_id,
                     cond))
@@ -2743,7 +2719,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_MixedWrapper",
                     context::AdtIdNumber::default());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(Tracked<i32>,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(Tracked<i32>,)|
                             {
                                 if condition(&input.0) {
@@ -2751,8 +2727,8 @@ pub mod generics {
                                 } else { Err("on_call condition failed for new".into()) }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(Tracked<i32>,),
-                        PublicMixedWrapper>(Box::new(move |(_0,)| ret(_0)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                            ret(_0)));
             context::add_method_on_call::<(Tracked<i32>,)>(&object_mock_id,
                     "new", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2768,7 +2744,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_MixedWrapper",
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&MixedWrapper,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&MixedWrapper,)|
                             {
                                 if condition(input.0) {
@@ -2778,8 +2754,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&MixedWrapper,),
-                        u32>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&MixedWrapper,)>(&object_mock_id,
                     "get_secret", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2836,7 +2812,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_TrackedContainer",
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(&TrackedContainer,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(&TrackedContainer,)|
                             {
                                 if condition(input.0) {
@@ -2846,8 +2822,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(&TrackedContainer,),
-                        std::string::String>(Box::new(move |(_self,)| ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(&TrackedContainer,)>(&object_mock_id,
                     "describe", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2858,9 +2834,8 @@ pub mod generics {
         pub fn from_fn(closure:
                 impl Fn(TrackedContainer) -> std::option::Option<i32> +
                 'static) -> Self {
-            Self(context::ReturnValDoublePointer::from_fn::<(TrackedContainer,),
-                        std::option::Option<i32>>(Box::new(move |(_self,)|
-                            closure(_self))))
+            Self(context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| closure(_self))))
         }
     }
     impl PredicateTrackedContainerInto_i32 {
@@ -2871,7 +2846,7 @@ pub mod generics {
                 context::MockId::new_adt_static("fns_generics_TrackedContainer",
                     "into_i32");
             let cond =
-                context::ConditionDoublePointer::from_fn::<(TrackedContainer,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(TrackedContainer,)| closure(&input.0)));
             Self(context::Predicate::create_single::<(TrackedContainer,)>(&mock_id,
                     cond))
@@ -2890,7 +2865,7 @@ pub mod generics {
                 context::AdtId::new("fns_generics_TrackedContainer",
                     self.adt_mock_id());
             let cond =
-                context::ConditionDoublePointer::from_fn::<(TrackedContainer,)>(Box::new(move
+                context::ConditionDoublePointer::from_fn(Box::new(move
                             |input: &(TrackedContainer,)|
                             {
                                 if condition(&input.0) {
@@ -2900,9 +2875,8 @@ pub mod generics {
                                 }
                             }));
             let ret_ptr =
-                context::ReturnValDoublePointer::from_fn::<(TrackedContainer,),
-                        std::option::Option<i32>>(Box::new(move |(_self,)|
-                            ret(_self)));
+                context::ReturnValDoublePointer::from_fn(Box::new(move
+                            |(_self,)| ret(_self)));
             context::add_method_on_call::<(TrackedContainer,)>(&object_mock_id,
                     "into_i32", &mock_id, cond, ret_ptr, None).unwrap();
         }
@@ -2936,8 +2910,8 @@ pub struct ReturnConsSelfStructConsume_self(pub context::ReturnValDoublePointer)
 
 impl ReturnConsSelfStructConsume_self {
     pub fn from_fn(closure: impl Fn(ConsSelfStruct) -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(ConsSelfStruct,),
-                    ()>(Box::new(move |(_self,)| closure(_self))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        closure(_self))))
     }
 }
 
@@ -2949,7 +2923,7 @@ impl PredicateConsSelfStructConsume_self {
             context::MockId::new_adt_static("fns_ConsSelfStruct",
                 "consume_self");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(ConsSelfStruct,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(ConsSelfStruct,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(ConsSelfStruct,)>(&mock_id,
                 cond))
@@ -2967,7 +2941,7 @@ impl ConsSelfStruct {
             context::AdtId::new("fns_ConsSelfStruct",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(ConsSelfStruct,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(ConsSelfStruct,)|
                         {
                             if condition(&input.0) {
@@ -2977,8 +2951,8 @@ impl ConsSelfStruct {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(ConsSelfStruct,),
-                    ()>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(ConsSelfStruct,)>(&object_mock_id,
                 "consume_self", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3085,8 +3059,8 @@ pub struct ReturnMockStructNew(pub context::ReturnValDoublePointer);
 impl ReturnMockStructNew {
     pub fn from_fn(closure: impl Fn(u32) -> PublicMockStruct + 'static)
         -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(u32,),
-                    PublicMockStruct>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -3097,7 +3071,7 @@ impl PredicateMockStructNew {
         let mock_id =
             context::MockId::new_adt_static("fns_MockStruct", "new");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(u32,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(u32,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(u32,)>(&mock_id, cond))
     }
@@ -3112,7 +3086,7 @@ impl MockStruct {
             context::AdtId::new("fns_MockStruct",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(u32,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(u32,)|
                         {
                             if condition(&input.0) {
@@ -3120,8 +3094,8 @@ impl MockStruct {
                             } else { Err("on_call condition failed for new".into()) }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(u32,),
-                    PublicMockStruct>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_method_on_call::<(u32,)>(&object_mock_id, "new",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3133,8 +3107,8 @@ pub struct ReturnMockStructFoo(pub context::ReturnValDoublePointer);
 
 impl ReturnMockStructFoo {
     pub fn from_fn(closure: impl Fn() -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -3145,7 +3119,7 @@ impl PredicateMockStructFoo {
         let mock_id =
             context::MockId::new_adt_static("fns_MockStruct", "foo");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -3160,7 +3134,7 @@ impl MockStruct {
             context::AdtId::new("fns_MockStruct",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()|
                         {
                             if condition() {
@@ -3168,8 +3142,8 @@ impl MockStruct {
                             } else { Err("on_call condition failed for foo".into()) }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| ret()));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        ret()));
         context::add_method_on_call::<()>(&object_mock_id, "foo", &mock_id,
                 cond, ret_ptr, None).unwrap();
     }
@@ -3185,7 +3159,7 @@ impl MockStruct {
         let object_mock_id =
             context::AdtId::new("fns_MockStruct", self.adt_mock_id());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&MockStruct,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&MockStruct,)|
                         {
                             if condition(input.0) {
@@ -3195,8 +3169,8 @@ impl MockStruct {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&MockStruct,),
-                    u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&MockStruct,)>(&object_mock_id,
                 "get_value", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3212,7 +3186,7 @@ impl MockStruct {
         let object_mock_id =
             context::AdtId::new("fns_MockStruct", self.adt_mock_id());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&MockStruct,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&MockStruct,)|
                         {
                             if condition(input.0) {
@@ -3222,8 +3196,8 @@ impl MockStruct {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&MockStruct,),
-                    u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&MockStruct,)>(&object_mock_id,
                 "private_helper", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3332,7 +3306,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&Foo,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&Foo,)|
                         {
                             if condition(input.0) {
@@ -3342,8 +3316,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&Foo,),
-                    &u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&Foo,)>(&object_mock_id, "ret_ref",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3357,7 +3331,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&mut Foo,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&mut Foo,)|
                         {
                             if condition(&*input.0) {
@@ -3367,8 +3341,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&mut Foo,),
-                    &mut u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&mut Foo,)>(&object_mock_id,
                 "ret_mut_ref", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3380,8 +3354,8 @@ pub struct ReturnFooRet_owned(pub context::ReturnValDoublePointer);
 
 impl ReturnFooRet_owned {
     pub fn from_fn(closure: impl Fn() -> PublicFoo + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    PublicFoo>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -3391,7 +3365,7 @@ impl PredicateFooRet_owned {
         -> Self {
         let mock_id = context::MockId::new_adt_static("fns_Foo", "ret_owned");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -3404,7 +3378,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()|
                         {
                             if condition() {
@@ -3414,8 +3388,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(),
-                    PublicFoo>(Box::new(move |()| ret()));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        ret()));
         context::add_method_on_call::<()>(&object_mock_id, "ret_owned",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3427,8 +3401,8 @@ pub struct ReturnFooStatic_method(pub context::ReturnValDoublePointer);
 
 impl ReturnFooStatic_method {
     pub fn from_fn(closure: impl Fn() -> () + 'static) -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| closure())))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        closure())))
     }
 }
 
@@ -3439,7 +3413,7 @@ impl PredicateFooStatic_method {
         let mock_id =
             context::MockId::new_adt_static("fns_Foo", "static_method");
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()| closure()));
         Self(context::Predicate::create_single::<()>(&mock_id, cond))
     }
@@ -3453,7 +3427,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<()>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &()|
                         {
                             if condition() {
@@ -3463,8 +3437,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(),
-                    ()>(Box::new(move |()| ret()));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |()|
+                        ret()));
         context::add_method_on_call::<()>(&object_mock_id, "static_method",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3477,7 +3451,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&Foo,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&Foo,)|
                         {
                             if condition(input.0) {
@@ -3487,8 +3461,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&Foo,),
-                    u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&Foo,)>(&object_mock_id, "fallback",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3547,8 +3521,8 @@ impl ReturnNoDefaultStructNew {
     pub fn from_fn(closure:
             impl Fn(std::string::String) -> PublicNoDefaultStruct + 'static)
         -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(std::string::String,),
-                    PublicNoDefaultStruct>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -3559,7 +3533,7 @@ impl PredicateNoDefaultStructNew {
         let mock_id =
             context::MockId::new_adt_static("fns_NoDefaultStruct", "new");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(std::string::String,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(std::string::String,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(std::string::String,)>(&mock_id,
                 cond))
@@ -3577,7 +3551,7 @@ impl NoDefaultStruct {
             context::AdtId::new("fns_NoDefaultStruct",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(std::string::String,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(std::string::String,)|
                         {
                             if condition(&input.0) {
@@ -3585,8 +3559,8 @@ impl NoDefaultStruct {
                             } else { Err("on_call condition failed for new".into()) }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(std::string::String,),
-                    PublicNoDefaultStruct>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_method_on_call::<(std::string::String,)>(&object_mock_id,
                 "new", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3603,7 +3577,7 @@ impl NoDefaultStruct {
             context::AdtId::new("fns_NoDefaultStruct",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&NoDefaultStruct,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&NoDefaultStruct,)|
                         {
                             if condition(input.0) {
@@ -3613,8 +3587,8 @@ impl NoDefaultStruct {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&NoDefaultStruct,),
-                    &str>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&NoDefaultStruct,)>(&object_mock_id,
                 "get_value", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3657,8 +3631,7 @@ impl ClosureWrapper {
             context::AdtId::new("fns_ClosureWrapper",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&ClosureWrapper,
-                    &mut std::fmt::Formatter<'_>)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&ClosureWrapper, &mut std::fmt::Formatter<'_>)|
                         {
                             if condition(input.0, &input.1) {
@@ -3666,11 +3639,8 @@ impl ClosureWrapper {
                             } else { Err("on_call condition failed for fmt".into()) }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&ClosureWrapper,
-                    &mut std::fmt::Formatter<'_>),
-                    std::result::Result<(),
-                    std::fmt::Error>>(Box::new(move |(_self, _0)|
-                        ret(_self, _0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move
+                        |(_self, _0)| ret(_self, _0)));
         context::add_method_on_call::<(&ClosureWrapper,
                     &mut std::fmt::Formatter<'_>)>(&object_mock_id, "fmt",
                 &mock_id, cond, ret_ptr, None).unwrap();
@@ -3705,7 +3675,7 @@ impl Foo {
         let object_mock_id =
             context::AdtId::new("fns_Foo", context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&Foo,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&Foo,)|
                         {
                             if condition(input.0) {
@@ -3715,8 +3685,8 @@ impl Foo {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&Foo,),
-                    u32>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&Foo,)>(&object_mock_id, "compute",
                 &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3753,7 +3723,7 @@ impl Describable {
             context::AdtId::new("fns_Describable",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(&Describable,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(&Describable,)|
                         {
                             if condition(input.0) {
@@ -3763,8 +3733,8 @@ impl Describable {
                             }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(&Describable,),
-                    &'static str>(Box::new(move |(_self,)| ret(_self)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_self,)|
+                        ret(_self)));
         context::add_method_on_call::<(&Describable,)>(&object_mock_id,
                 "describe", &mock_id, cond, ret_ptr, None).unwrap();
     }
@@ -3801,8 +3771,8 @@ impl ReturnDescribableNew {
     pub fn from_fn(closure:
             impl Fn(std::string::String) -> PublicDescribable + 'static)
         -> Self {
-        Self(context::ReturnValDoublePointer::from_fn::<(std::string::String,),
-                    PublicDescribable>(Box::new(move |(_0,)| closure(_0))))
+        Self(context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        closure(_0))))
     }
 }
 
@@ -3813,7 +3783,7 @@ impl PredicateDescribableNew {
         let mock_id =
             context::MockId::new_adt_static("fns_Describable", "new");
         let cond =
-            context::ConditionDoublePointer::from_fn::<(std::string::String,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(std::string::String,)| closure(&input.0)));
         Self(context::Predicate::create_single::<(std::string::String,)>(&mock_id,
                 cond))
@@ -3830,7 +3800,7 @@ impl Describable {
             context::AdtId::new("fns_Describable",
                 context::AdtIdNumber::default());
         let cond =
-            context::ConditionDoublePointer::from_fn::<(std::string::String,)>(Box::new(move
+            context::ConditionDoublePointer::from_fn(Box::new(move
                         |input: &(std::string::String,)|
                         {
                             if condition(&input.0) {
@@ -3838,8 +3808,8 @@ impl Describable {
                             } else { Err("on_call condition failed for new".into()) }
                         }));
         let ret_ptr =
-            context::ReturnValDoublePointer::from_fn::<(std::string::String,),
-                    PublicDescribable>(Box::new(move |(_0,)| ret(_0)));
+            context::ReturnValDoublePointer::from_fn(Box::new(move |(_0,)|
+                        ret(_0)));
         context::add_method_on_call::<(std::string::String,)>(&object_mock_id,
                 "new", &mock_id, cond, ret_ptr, None).unwrap();
     }

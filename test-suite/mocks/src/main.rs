@@ -386,12 +386,9 @@ fn mock_crate_foo_constructor_and_expectations() {
 /// targets the `impl Computable for Foo` block specifically.
 /// If this fails, the discover pass misses crate-local trait impls, or the substitution pass
 /// doesn't replace their method bodies.
-///
-///
 #[test]
 fn mock_crate_foo_computable_trait_mock() {
-    // Register a mock for `Foo`'s implementation of `Computable::compute`. The generated
-    // helper `on_call_compute` targets the trait-impl method, not an inherent method.
+    // Register a mock via the concrete impl wrapper
     fns::Foo::on_call_compute(|_: &fns::Foo| true, |_self_ref| 999u32);
 
     // Finalize the mock context.

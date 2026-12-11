@@ -5,6 +5,7 @@
 //! in `after_crate_root_parsing` to generate mock infrastructure and inject it into the AST.
 
 use rustc_ast as ast;
+extern crate thin_vec;
 use rustc_driver::Compilation;
 use rustc_interface::interface::Compiler;
 use rustc_parse::lexer::StripTokens;
@@ -83,16 +84,28 @@ impl rustc_driver::Callbacks for CrateIntercept {
         let dump_ast = std::env::var("DUMP_AST").is_ok();
         let ast_write = std::env::var("AST_WRITE").ok();
 
-        // Step 1: Retain only scaffolding items
+        // Step 1: Retain only scaffolding items (use, type alias, const, static, extern, macros)
+        // Strip pub use items — our generated code handles all public re-exports,
+        // and keeping the original ones causes E0252 "defined multiple times" conflicts.
         let before_count = krate.items.len();
         krate.items.retain(|item| matches!(&item.kind,
-            ast::ItemKind::TyAlias(..)
+            ast::ItemKind::Use(..)
+            | ast::ItemKind::TyAlias(..)
             | ast::ItemKind::Const(..)
             | ast::ItemKind::Static(..)
             | ast::ItemKind::ForeignMod(..)
             | ast::ItemKind::MacroDef(..)
             | ast::ItemKind::ExternCrate(..)
         ));
+        // Remove pub use items from scaffolding — generated code provides these
+        krate.items.retain(|item| {
+            if let ast::ItemKind::Use(..) = &item.kind {
+                !matches!(item.vis.kind, ast::VisibilityKind::Public)
+            } else {
+                true
+            }
+        });
+        log::debug!("CrateIntercept: stripped function bodies from {} items", before_count);
         log::debug!("CrateIntercept: retained {} scaffolding items (removed {} items)",
             krate.items.len(), before_count - krate.items.len());
 
@@ -147,5 +160,24 @@ impl rustc_driver::Callbacks for CrateIntercept {
         }
 
         Compilation::Continue
+    }
+}
+
+/// Strip function and method implementations from a module's items.
+/// Retains: structs, enums, traits (with method signatures only), use statements,
+/// type aliases, consts, statics, nested modules (recursively stripped), impl blocks
+/// (with method signatures only).
+/// Recursively strip standalone function items from the AST.
+/// Preserves: structs, enums, traits, impls, use statements, type aliases,
+/// consts, statics, modules (recursed into), extern blocks, macro defs.
+fn strip_fn_bodies_recursive(items: &mut thin_vec::ThinVec<Box<ast::Item>>) {
+    // Remove standalone function items
+    items.retain(|item| !matches!(&item.kind, ast::ItemKind::Fn(_)));
+
+    // Recurse into modules
+    for item in items.iter_mut() {
+        if let ast::ItemKind::Mod(_, _, ast::ModKind::Loaded(sub_items, _, _)) = &mut item.kind {
+            strip_fn_bodies_recursive(sub_items);
+        }
     }
 }
