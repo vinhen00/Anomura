@@ -26,7 +26,7 @@ use std::cell::RefCell;
 
 pub type AdtMockId = AdtIdNumber;
 
-#[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Hash, Eq, PartialEq, Ord, PartialOrd)]
 #[repr(transparent)]
 pub struct AdtIdNumber(pub u64);
 

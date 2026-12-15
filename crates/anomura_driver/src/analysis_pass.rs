@@ -173,6 +173,24 @@ fn collect_reexported_names<'tcx>(
 /// in the reexport map — meaning the mock won't have this item accessible.
 /// This filters out imports like `use crate::config::RequestConfig` where RequestConfig
 /// is a private type in the original crate that wasn't collected into the mock.
+/// Check if a use tree imports any local trait (directly or in nested items).
+fn imports_any_local_trait<'tcx>(tcx: TyCtxt<'tcx>, use_tree: &rustc_hir::UseTree<'tcx>) -> bool {
+    for res in use_tree.prefix.res.iter() {
+        if let Some(rustc_hir::def::Res::Def(
+            rustc_hir::def::DefKind::Trait | rustc_hir::def::DefKind::TraitAlias,
+            def_id
+        )) = res {
+            if def_id.is_local() { return true; }
+        }
+    }
+    if let rustc_hir::UseKind::Nested { items } = &use_tree.kind {
+        for (nested, _, _) in items.iter() {
+            if imports_any_local_trait(tcx, nested) { return true; }
+        }
+    }
+    false
+}
+
 fn use_tree_has_unresolvable_local_target<'tcx>(
     tcx: TyCtxt<'tcx>,
     use_tree: &rustc_hir::UseTree<'tcx>,
@@ -307,8 +325,19 @@ fn ty_to_type_repr_from_ty<'tcx>(
                 }
             };
 
-            // Convert generic substitutions to GenericArgs
-            let args: Vec<GenericArg> = substs.iter().filter_map(|arg| {
+            // Convert generic substitutions to GenericArgs.
+            // Skip params that match their declared default (e.g., Global allocator
+            // on Vec<T, A = Global>, Box<T, A = Global>, Arc<T, A = Global>, etc.)
+            let generics_def = tcx.generics_of(def_id);
+            let args: Vec<GenericArg> = substs.iter().enumerate().filter_map(|(i, arg)| {
+                if let Some(param) = generics_def.own_params.get(i) {
+                    if let Some(default_eb) = param.default_value(tcx) {
+                        let default_arg = default_eb.instantiate(tcx, substs).skip_normalization();
+                        if arg == default_arg {
+                            return None; // matches declared default → omit
+                        }
+                    }
+                }
                 match arg.kind() {
                     rustc_middle::ty::GenericArgKind::Type(inner_ty) => {
                         Some(GenericArg::Type(ty_to_type_repr_from_ty(tcx, inner_ty, reexport_map)))
@@ -512,7 +541,7 @@ fn ty_to_type_repr_from_ty<'tcx>(
                     let trait_pred = trait_pred.skip_binder();
                     let trait_def_id = trait_pred.def_id();
                     // Skip Self bound (the opaque type itself)
-                    if tcx.def_path_str(trait_def_id) == "Sized" { continue; }
+                    if tcx.def_path_str(trait_def_id).ends_with("Sized") { continue; }
                     let path = TypePath::from_str(&tcx.def_path_str(trait_def_id));
                     if !trait_bounds.iter().any(|b| matches!(b, TypeRepr::Named { path: p, .. } if p.to_source() == path.to_source())) {
                         trait_bounds.push(TypeRepr::Named { path, args: vec![] });
@@ -625,8 +654,31 @@ fn hir_ty_to_type_repr<'tcx>(
     match &hir_ty.kind {
         rustc_hir::TyKind::Path(qpath) => {
             match qpath {
-                rustc_hir::QPath::Resolved(_, path) => {
+                rustc_hir::QPath::Resolved(opt_self_ty, path) => {
                     if let rustc_hir::def::Res::Def(def_kind, def_id) = path.res {
+                        // Associated types with a qualifying self type: <K as TryFrom<V>>::Error
+                        if matches!(def_kind, rustc_hir::def::DefKind::AssocTy) {
+                            if let Some(self_hir_ty) = opt_self_ty {
+                                let self_ty = hir_ty_to_type_repr(tcx, self_hir_ty, reexport_map);
+                                // The path has segments like [TryFrom, Error] — the trait is all but last, assoc is last
+                                let assoc_name = path.segments.last().map(|s| s.ident.name.to_string()).unwrap_or_default();
+                                // Get the trait DefId from the parent of the associated type
+                                let trait_def_id = tcx.parent(def_id);
+                                let trait_path = TypePath::from_str(&tcx.def_path_str(trait_def_id));
+                                // Extract generic args from the trait segment (second-to-last)
+                                let trait_args = if path.segments.len() >= 2 {
+                                    extract_hir_generic_args(tcx, &path.segments[path.segments.len() - 2], reexport_map)
+                                } else {
+                                    vec![]
+                                };
+                                return TypeRepr::Projection {
+                                    self_ty: Box::new(self_ty),
+                                    trait_path,
+                                    trait_args,
+                                    assoc_name,
+                                };
+                            }
+                        }
                         // Type parameters (T, U, etc.) — just use the name
                         if matches!(def_kind, rustc_hir::def::DefKind::TyParam) {
                             let name = path.segments.last().map(|s| sanitize_type_param_name(&s.ident.name.to_string())).unwrap_or_default();
@@ -663,6 +715,30 @@ fn hir_ty_to_type_repr<'tcx>(
                             "f32" => TypeRepr::Primitive(PrimitiveType::F32), "f64" => TypeRepr::Primitive(PrimitiveType::F64),
                             _ => TypeRepr::Named { path: TypePath::from_str(&name), args: vec![] },
                         }
+                    }
+                }
+                rustc_hir::QPath::TypeRelative(self_hir_ty, segment) => {
+                    // Type-relative path: <T>::AssocType or <T as Trait>::AssocType
+                    let self_ty = hir_ty_to_type_repr(tcx, self_hir_ty, reexport_map);
+                    let assoc_name = segment.ident.name.to_string();
+                    // Try to resolve the trait from the associated type's parent
+                    if let Some(def_id) = segment.res.opt_def_id() {
+                        let trait_def_id = tcx.parent(def_id);
+                        if tcx.def_kind(trait_def_id) == rustc_hir::def::DefKind::Trait {
+                            let trait_path = TypePath::from_str(&tcx.def_path_str(trait_def_id));
+                            let trait_args = extract_hir_generic_args(tcx, segment, reexport_map);
+                            return TypeRepr::Projection {
+                                self_ty: Box::new(self_ty),
+                                trait_path,
+                                trait_args,
+                                assoc_name,
+                            };
+                        }
+                    }
+                    // Fallback: use pretty-printer
+                    TypeRepr::Named {
+                        path: TypePath::single(rustc_hir_pretty::ty_to_string(ann, hir_ty)),
+                        args: vec![],
                     }
                 }
                 _ => {
@@ -935,19 +1011,27 @@ fn collect_crate_api<'tcx>(tcx: TyCtxt<'tcx>, crate_name: &str, items: &mut Item
     // in the scaffolding (crate_intercept.rs keeps Use items). To avoid E0252 duplicates,
     // we strip scaffolding pub use in crate_intercept.rs. So we can generate unconditionally.
     let mut root_reexports: Vec<String> = Vec::new();
+    // Module-level reexports: keyed by module path segments (e.g., ["dns"] for crate::dns::Resolve)
+    let mut module_reexports: std::collections::HashMap<Vec<String>, Vec<String>> = std::collections::HashMap::new();
     for (def_id, public_path) in &reexport_map {
-        // Only root-level re-exports: crate::TypeName (2 segments)
-        if public_path.segments.len() == 2 && public_path.segments[0] == "crate" {
-            let public_name = &public_path.segments[1];
-            // Get the internal path to construct the use statement
+        if public_path.segments.len() >= 2 && public_path.segments[0] == "crate" {
             let internal_path = tcx.def_path_str(*def_id);
-            if internal_path.contains("::") {
-                let type_name_in_path = internal_path.rsplit("::").next().unwrap_or(&internal_path);
-                if type_name_in_path == public_name.as_str() {
-                    root_reexports.push(format!("pub use {};", internal_path));
-                } else {
-                    root_reexports.push(format!("pub use {} as {};", internal_path, public_name));
-                }
+            if !internal_path.contains("::") { continue; }
+            let public_name = public_path.segments.last().unwrap();
+            let type_name_in_path = internal_path.rsplit("::").next().unwrap_or(&internal_path);
+            let use_stmt = if type_name_in_path == public_name.as_str() {
+                format!("pub use {};", internal_path)
+            } else {
+                format!("pub use {} as {};", internal_path, public_name)
+            };
+
+            if public_path.segments.len() == 2 {
+                // Root-level: crate::X
+                root_reexports.push(use_stmt);
+            } else {
+                // Module-level: crate::dns::Resolve → module ["dns"]
+                let mod_segments: Vec<String> = public_path.segments[1..public_path.segments.len()-1].to_vec();
+                module_reexports.entry(mod_segments).or_default().push(use_stmt);
             }
         }
     }
@@ -960,6 +1044,35 @@ fn collect_crate_api<'tcx>(tcx: TyCtxt<'tcx>, crate_name: &str, items: &mut Item
     if !root_reexports.is_empty() {
         if let ItemKind::Module(ref mut m) = items.get_mut(root_id).kind {
             m.use_statements.extend(root_reexports);
+        }
+    }
+
+    // Store module-level re-exports on child modules
+    for (mod_segments, reexports) in module_reexports {
+        // Find the child module matching the path segments
+        fn find_module(items: &ItemStore, parent_id: ItemId, segments: &[String]) -> Option<ItemId> {
+            if segments.is_empty() { return Some(parent_id); }
+            let children = match &items.get(parent_id).kind {
+                ItemKind::Module(m) => m.children.clone(),
+                _ => return None,
+            };
+            for &cid in &children {
+                let ci = items.get(cid);
+                if ci.name == segments[0] {
+                    if let ItemKind::Module(_) = ci.kind {
+                        return find_module(items, cid, &segments[1..]);
+                    }
+                }
+            }
+            None
+        }
+        if let Some(mod_id) = find_module(items, root_id, &mod_segments) {
+            let mut deduped = reexports;
+            deduped.sort();
+            deduped.dedup();
+            if let ItemKind::Module(ref mut m) = items.get_mut(mod_id).kind {
+                m.use_statements.extend(deduped);
+            }
         }
     }
 
@@ -988,7 +1101,17 @@ fn collect_module<'tcx>(tcx: TyCtxt<'tcx>, name: &str, mod_def_id: rustc_hir::de
                 if use_tree_has_unresolvable_local_target(tcx, use_tree, &reexport_map) {
                     continue;
                 }
-                use_statements.push(rustc_hir_pretty::item_to_string(ann, item));
+                let mut stmt = rustc_hir_pretty::item_to_string(ann, item);
+                // If the import includes a trait from a local submodule that may be needed
+                // by other modules (via crate::mod::Trait), ensure it's pub(crate) visible.
+                // Without this, `use crate::dns::Resolve` from other modules fails (E0603).
+                if !stmt.starts_with("pub ") {
+                    let imports_local_trait = imports_any_local_trait(tcx, use_tree);
+                    if imports_local_trait {
+                        stmt = format!("pub(crate) {}", stmt);
+                    }
+                }
+                use_statements.push(stmt);
             }
         }
     }
@@ -1066,11 +1189,13 @@ fn set_module_children(items: &mut ItemStore, mod_id: ItemId, children: Vec<Item
 
 /// Scan derived impl blocks among children and record trait names on their target structs/enums.
 fn populate_derived_traits(items: &mut ItemStore, children: &[ItemId]) {
-    // Collect (type_name, trait_name) pairs from derived impls
+    // Collect (type_name, trait_name) pairs from derived impls.
+    // Skip compiler-internal lang-item derived traits (e.g., StructuralPartialEq, TrivialClone)
+    // — these aren't real derive macros and can't be emitted as #[derive(...)].
     let derived: Vec<(String, String)> = children.iter().filter_map(|&cid| {
         let item = items.get(cid);
         if let ItemKind::Impl(ref imp) = item.kind {
-            if imp.is_derived {
+            if imp.is_derived && !imp.is_lang_item_derived {
                 if let Some(ref trait_name) = imp.trait_name {
                     return Some((imp.self_type_name.clone(), trait_name.clone()));
                 }
@@ -1202,15 +1327,18 @@ fn resolve_type_trackability(
 }
 
 /// Resolve trackability for a struct.
-/// Delegation to a trackable field takes priority; OwnField is fallback for private-field structs.
+/// Delegation to a trackable PUBLIC field takes priority; OwnField is fallback for private-field structs.
 fn resolve_struct_trackability(
     items: &mut ItemStore,
     s: &StructData,
     type_map: &std::collections::HashMap<String, ItemId>,
 ) -> Trackability {
-    // First: check if any field's type is trackable (delegation takes priority)
+    // First: check if any PUBLIC field's type is trackable (delegation takes priority).
+    // Private fields are wrapped in PhantomData during codegen, so delegation through
+    // them would generate `self.field.adt_mock_id()` on a PhantomData wrapper — which fails.
     for &fid in &s.fields {
         let field = items.get(fid);
+        if !field.is_pub() { continue; } // skip private fields — they become PhantomData
         let field_name = field.name.clone();
         let ItemKind::Field(ref fd) = field.kind else { continue; };
         let type_name = extract_base_type_name(&fd.ty);
@@ -1596,12 +1724,21 @@ fn collect_impl_item<'tcx>(
 
     let is_derived = tcx.is_automatically_derived(def_id);
 
+    // Check if this is a compiler-internal marker derived trait (StructuralPartialEq, TrivialClone).
+    // These are NOT real derive macros and must not appear in #[derive(...)].
+    // Note: many standard traits (Clone, Copy, PartialEq, PartialOrd) are also lang items,
+    // so we can't filter on `as_lang_item().is_some()` — we must check specific names.
+    let is_lang_item_derived = is_derived && trait_name.as_ref().map_or(false, |name| {
+        matches!(name.as_str(), "StructuralPartialEq" | "TrivialClone")
+    });
+
     Some(items.alloc(
         format!("impl_{}", self_type_name), Visibility::Public,
         ItemKind::Impl(ImplData {
             self_type: ty_to_type_repr_from_ty(tcx, self_ty, reexport_map), self_type_name, self_type_id: None, trait_ref: trait_ref_type, trait_name,
             generics: collect_generics(tcx, def_id, reexport_map), methods: method_ids, associated_types: assoc_type_ids,
             is_derived,
+            is_lang_item_derived,
             is_private_trait: false,
         }),
     ))
@@ -1951,7 +2088,36 @@ fn hir_bound_to_bound<'tcx>(tcx: TyCtxt<'tcx>, b: &rustc_hir::GenericBound<'tcx>
                 (path, args)
             };
             if path_vec.is_empty() { return None; }
-            let mut trait_path = TypeRepr::with_args(path_vec, args);
+            let mut trait_path = TypeRepr::with_args(path_vec.clone(), args.clone());
+
+            // Detect Fn-family traits and convert to TypeRepr::FnTrait for stable
+            // parenthetical syntax Fn(A) -> B instead of internal Fn<(A,), Output=B>
+            let fn_kind = match path_vec.last().map(|s| s.as_str()) {
+                Some("Fn") => Some(crate::type_repr::FnTraitKind::Fn),
+                Some("FnMut") => Some(crate::type_repr::FnTraitKind::FnMut),
+                Some("FnOnce") => Some(crate::type_repr::FnTraitKind::FnOnce),
+                _ => None,
+            };
+            if let Some(kind) = fn_kind {
+                let mut params = Vec::new();
+                let mut return_type = TypeRepr::Tuple(vec![]); // default: ()
+                for arg in &args {
+                    match arg {
+                        GenericArg::Type(TypeRepr::Tuple(elements)) => {
+                            params = elements.clone();
+                        }
+                        GenericArg::Binding(name, ty) if name == "Output" => {
+                            return_type = ty.clone();
+                        }
+                        _ => {}
+                    }
+                }
+                trait_path = TypeRepr::FnTrait {
+                    kind,
+                    params,
+                    return_type: Box::new(return_type),
+                };
+            }
 
             // Count anonymous HRTB lifetimes that were dropped
             let anon_hrtb_count = poly.bound_generic_params.iter().filter(|p| {

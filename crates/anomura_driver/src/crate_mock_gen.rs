@@ -6,6 +6,28 @@
 
 use crate::crate_api::*;
 use crate::generics_model::{GenericParam, GenericParams, Receiver};
+use crate::type_repr::{TypeRepr, GenericArg};
+
+/// If the return type is `impl Future<Output = T>` (from async fn desugaring),
+/// extract and return `T`. This avoids emitting `impl Trait` in positions where
+/// it's illegal (run_mock turbofish, Fn closure return types).
+/// Returns `(effective_return_type_source, is_async)`.
+fn unwrap_impl_future(ty: &TypeRepr) -> (String, bool) {
+    if let TypeRepr::ImplTrait { first_bound, .. } = ty {
+        if let TypeRepr::Named { path, args } = first_bound.as_ref() {
+            if path.to_source().ends_with("Future") {
+                for arg in args {
+                    if let GenericArg::Binding(name, inner_ty) = arg {
+                        if name == "Output" {
+                            return (inner_ty.to_source(), true);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (ty.to_source(), false)
+}
 
 /// Generate a Rust expression that produces a type suffix string from generic type params.
 /// Returns empty string if no type params. Otherwise returns something like:
@@ -120,7 +142,7 @@ pub fn gen_mock_fn_body(crate_name: &str, fn_name: &str, func: &FunctionData) ->
         .collect::<Vec<_>>()
         .join(", ");
 
-    let ret_type_str = func.return_type.to_source();
+    let (ret_type_str, _is_async_unwrapped) = unwrap_impl_future(&func.return_type);
 
     // Wrap input_idents for the run_mock call (needs trailing comma for single-element tuples)
     let input_idents_tuple = if func.params.len() == 1 {
@@ -196,7 +218,9 @@ pub fn gen_mock_method_body(
         .collect::<Vec<_>>()
         .join(", ");
 
-    let ret_type_str = method.return_type.to_source();
+    // For async functions, the return type is `impl Future<Output = T>` from desugaring.
+    // Extract the inner `T` to avoid `impl Trait` in turbofish and closure positions.
+    let (ret_type_str, _is_async_unwrapped) = unwrap_impl_future(&method.return_type);
 
     let (receiver_str, self_type_prefix, self_value_prefix) = match &method.receiver {
         Receiver::Ref | Receiver::RefLifetime(_) => (
@@ -350,7 +374,7 @@ fn gen_fn_wrappers(mock_prefix: &str, fn_name: &str, func: &FunctionData) -> Str
         .collect::<Vec<_>>()
         .join(", ");
 
-    let ret_type_str = func.return_type.to_source();
+    let (ret_type_str, _is_async_unwrapped) = unwrap_impl_future(&func.return_type);
 
     // Type tuple (with trailing comma for single-element)
     let type_tuple = if func.params.len() == 1 {
@@ -722,6 +746,7 @@ fn gen_method_wrappers(
     ret_type_override: Option<&str>,
     impl_generics: &GenericParams,
     trait_name: Option<&str>,
+    needs_on_call_disambiguation: bool,
 ) -> String {
     // For trait impls with the same method name (e.g., multiple `impl From<X> for Body`),
     // disambiguate the suffix using the first param type to avoid duplicate struct names.
@@ -734,12 +759,36 @@ fn gen_method_wrappers(
     } else {
         format!("{}{}", capitalize(struct_name), capitalize(method_name))
     };
+
+    // Disambiguate the on_call_ method name for trait impls ONLY when there's an
+    // actual conflict (multiple traits with the same method name on the same type).
+    let on_call_name = if needs_on_call_disambiguation {
+        match trait_name {
+            Some(trait_n) => {
+                let short_trait = trait_n.rsplit("::").next().unwrap_or(trait_n);
+                if !method.params.is_empty() {
+                    let param_type = method.params[0].ty.to_source();
+                    let sanitized: String = param_type.chars()
+                        .filter(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+                    format!("on_call_{}_{}_{}", short_trait.to_lowercase(), method_name, sanitized)
+                } else {
+                    format!("on_call_{}_{}", short_trait.to_lowercase(), method_name)
+                }
+            }
+            None => format!("on_call_{}", method_name),
+        }
+    } else {
+        format!("on_call_{}", method_name)
+    };
+
     let object_mock_id = path.mock_prefix(struct_name);
 
     let ret_type_str = if let Some(override_ty) = ret_type_override {
         override_ty.to_string()
     } else {
-        method.return_type.to_source()
+        let (unwrapped, _) = unwrap_impl_future(&method.return_type);
+        unwrapped
     };
 
     // Self type for the type tuple
@@ -754,17 +803,87 @@ fn gen_method_wrappers(
     // Shared context for closure types, type tuples, etc.
     let ctx = OnCallContext::new(method, &self_type);
 
-    let impl_gen_source = impl_generics.to_source();
-    let impl_where = impl_generics.where_clause_to_source();
-    let is_generic = !impl_generics.is_empty() || !method.generics.is_empty();
-
-    let method_gen_source = method.generics.to_source();
-    let method_where = method.generics.where_clause_to_source();
-    let method_where_str = if method_where.is_empty() {
-        String::new()
+    // For trait impls, some impl-level generics (like T in `impl<T> TryFrom<Request<T>> for Request`)
+    // don't appear in the self type and would cause E0207 if kept on the inherent impl.
+    // Split: params referenced in the self type stay on impl, others move to method.
+    let (impl_gen_source, method_gen_source, method_where_str) = if trait_name.is_some() && !impl_generics.is_empty() {
+        let self_type_str = struct_type_path;
+        let mut keep_on_impl = Vec::new();
+        let mut move_to_method = Vec::new();
+        let mut keep_where = Vec::new();
+        let mut move_where = Vec::new();
+        for param in &impl_generics.params {
+            let name = match param {
+                GenericParam::Type(tp) => &tp.name,
+                GenericParam::Lifetime(lp) => &lp.name,
+                GenericParam::Const(cp) => &cp.name,
+            };
+            if self_type_str.contains(name.as_str()) {
+                keep_on_impl.push(param.clone());
+            } else {
+                move_to_method.push(param.clone());
+            }
+        }
+        // Split where clauses: predicates mentioning moved params go to method
+        for wc in &impl_generics.where_clauses {
+            let wc_source = wc.to_source();
+            let moved = move_to_method.iter().any(|p| {
+                let name = match p {
+                    GenericParam::Type(tp) => &tp.name,
+                    GenericParam::Lifetime(lp) => &lp.name,
+                    GenericParam::Const(cp) => &cp.name,
+                };
+                wc_source.contains(name.as_str())
+            });
+            if moved { move_where.push(wc.clone()); } else { keep_where.push(wc.clone()); }
+        }
+        let impl_params = GenericParams { params: keep_on_impl, where_clauses: keep_where };
+        let mut method_params = GenericParams { params: move_to_method, where_clauses: move_where };
+        // Also include the original method generics
+        method_params.params.extend(method.generics.params.clone());
+        method_params.where_clauses.extend(method.generics.where_clauses.clone());
+        let method_where = method_params.where_clause_to_source();
+        (
+            impl_params.to_source(),
+            method_params.to_source(),
+            if method_where.is_empty() { String::new() } else { format!(" {method_where}") },
+        )
     } else {
-        format!(" {method_where}")
+        let method_where = method.generics.where_clause_to_source();
+        (
+            impl_generics.to_source(),
+            method.generics.to_source(),
+            if method_where.is_empty() { String::new() } else { format!(" {method_where}") },
+        )
     };
+    let impl_where = if trait_name.is_some() && !impl_generics.is_empty() {
+        // Recompute from the kept params
+        let self_type_str = struct_type_path;
+        let keep_params: Vec<&GenericParam> = impl_generics.params.iter().filter(|p| {
+            let name = match p {
+                GenericParam::Type(tp) => &tp.name,
+                GenericParam::Lifetime(lp) => &lp.name,
+                GenericParam::Const(cp) => &cp.name,
+            };
+            self_type_str.contains(name.as_str())
+        }).collect();
+        let keep_where: Vec<_> = impl_generics.where_clauses.iter().filter(|wc| {
+            let wc_source = wc.to_source();
+            !impl_generics.params.iter().any(|p| {
+                let name = match p {
+                    GenericParam::Type(tp) => &tp.name,
+                    GenericParam::Lifetime(lp) => &lp.name,
+                    GenericParam::Const(cp) => &cp.name,
+                };
+                !self_type_str.contains(name.as_str()) && wc_source.contains(name.as_str())
+            })
+        }).collect();
+        let combined: Vec<String> = keep_where.iter().map(|wc| wc.to_source()).collect();
+        if combined.is_empty() { String::new() } else { format!("where {}", combined.join(", ")) }
+    } else {
+        impl_generics.where_clause_to_source()
+    };
+    let is_generic = !impl_generics.is_empty() || !method.generics.is_empty();
 
     // Wrapper structs only for non-generic types
     let wrapper_structs = if is_generic {
@@ -882,7 +1001,7 @@ impl Predicate{suffix} {{
     format!(
         r#"{wrapper_structs}
 impl{impl_gen_source} {struct_type_path}{impl_where_str} {{
-    pub fn on_call_{method_name}{method_gen_source}({on_call_self_param}condition: impl Fn({closure_type_params_ref_str}) -> bool + 'static, ret: impl {ret_fn_prefix}Fn({ret_closure_params}) -> {ret_closure_ret} + 'static){method_where_str} {{
+    pub fn {on_call_name}{method_gen_source}({on_call_self_param}condition: impl Fn({closure_type_params_ref_str}) -> bool + 'static, ret: impl {ret_fn_prefix}Fn({ret_closure_params}) -> {ret_closure_ret} + 'static){method_where_str} {{
 {on_call_body}
     }}
 }}
@@ -891,7 +1010,7 @@ impl{impl_gen_source} {struct_type_path}{impl_where_str} {{
         impl_gen_source = impl_gen_source,
         struct_type_path = struct_type_path,
         impl_where_str = impl_where_str,
-        method_name = method_name,
+        on_call_name = on_call_name,
         method_gen_source = method_gen_source,
         method_where_str = method_where_str,
         closure_type_params_ref_str = ctx.closure_type_params_ref_str,
@@ -1076,13 +1195,41 @@ pub fn gen_constructor_body(
         format!("{}::{}::{}", path.crate_name, path.mod_path(), struct_name)
     };
 
-    let direct_construction = format!(
-        r#"Self {{
+    let direct_construction = if struct_data.kind == StructKind::Tuple {
+        // Tuple struct: Self(field0, field1, ..., context::new_id())
+        let mut tuple_args: Vec<String> = struct_data.fields.iter().map(|&fid| {
+            let fi = items.get(fid);
+            if fi.is_pub() {
+                let fd = match &fi.kind { ItemKind::Field(fd) => fd, _ => return "Default::default()".to_string() };
+                let field_ty = fd.ty.to_source();
+                let has_matching_param = constructor.params.iter()
+                    .any(|p| p.ty.to_source() == field_ty);
+                if has_matching_param {
+                    // Find param by type match (tuple fields matched by position/type)
+                    constructor.params.iter()
+                        .find(|p| p.ty.to_source() == field_ty)
+                        .map(|p| p.name.as_str().to_string())
+                        .unwrap_or_else(|| "Default::default()".to_string())
+                } else {
+                    "Default::default()".to_string()
+                }
+            } else {
+                "std::marker::PhantomData".to_string()
+            }
+        }).collect();
+        if has_own_mock_id {
+            tuple_args.push("context::new_id()".to_string());
+        }
+        format!("Self({})", tuple_args.join(", "))
+    } else {
+        format!(
+            r#"Self {{
 {field_inits_str},
 {adt_mock_id_init}            }}"#,
-        field_inits_str = field_inits_str,
-        adt_mock_id_init = adt_mock_id_init,
-    );
+            field_inits_str = field_inits_str,
+            adt_mock_id_init = adt_mock_id_init,
+        )
+    };
 
     let no_mock_panic = format!(
         r#"panic!("mock_crate: no mock registered for constructor `{ctor_name}` of `{full_name}` — \
@@ -1142,7 +1289,11 @@ pub fn is_constructor(method_name: &str, method: &MethodData, struct_name: &str)
         return false;
     }
     let ty_str = method.return_type.to_source();
-    ty_str == "Self" || ty_str == struct_name || ty_str.starts_with(&format!("{}<", struct_name))
+    ty_str == "Self" || ty_str == struct_name
+        || ty_str.starts_with(&format!("{}<", struct_name))
+        || ty_str == format!("crate::{}", struct_name)
+        || ty_str.ends_with(&format!("::{}", struct_name))
+        || ty_str.starts_with(&format!("crate::{}<", struct_name))
 }
 
 /// Generate a `Public{...}` struct containing only the public fields of the original,
@@ -1210,6 +1361,27 @@ pub fn gen_public_struct(
 
     let field_mappings_str = field_mappings.join("\n");
 
+    // Build the struct construction expression — different for tuple vs named structs
+    let construction_expr = if struct_data.kind == StructKind::Tuple {
+        let mut args: Vec<String> = struct_data.fields.iter().map(|&fid| {
+            let fi = items.get(fid);
+            if fi.is_pub() {
+                format!("self.{}", fi.name)
+            } else {
+                "std::marker::PhantomData".to_string()
+            }
+        }).collect();
+        if matches!(struct_data.trackability.resolved(), Some(Trackability::OwnField)) {
+            args.push("context::new_id()".to_string());
+        }
+        format!("        {}({})", struct_path, args.join(", "))
+    } else {
+        format!(
+            "        {} {{\n{}\n{}        }}",
+            struct_path, field_mappings_str, adt_mock_id_field
+        )
+    };
+
     format!(
         r#"pub struct {public_name}{generics}{where_str} {{
 {pub_fields_str}
@@ -1217,9 +1389,7 @@ pub fn gen_public_struct(
 
 impl{generics} Into<{struct_type}> for {public_name}{generic_args}{where_str} {{
     fn into(self) -> {struct_type} {{
-        {struct_path} {{
-{field_mappings_str}
-{adt_mock_id_field}        }}
+{construction_expr}
     }}
 }}
 "#,
@@ -1228,10 +1398,8 @@ impl{generics} Into<{struct_type}> for {public_name}{generic_args}{where_str} {{
         generic_args = generic_args,
         where_str = where_str,
         struct_type = struct_type,
-        struct_path = struct_path,
         pub_fields_str = pub_fields_str,
-        field_mappings_str = field_mappings_str,
-        adt_mock_id_field = adt_mock_id_field,
+        construction_expr = construction_expr,
     )
 }
 
@@ -1274,6 +1442,27 @@ fn gen_module_items(
         source.push_str("\n");
     }
 
+    // Pre-compute which trait-impl method names conflict (same method name on same self-type
+    // from different trait impls). Only conflicting names need disambiguation in on_call_*.
+    let conflicting_on_call: std::collections::HashSet<(String, String)> = {
+        // Map: (self_type_name, method_name) → count of distinct trait impls
+        let mut counts: std::collections::HashMap<(String, String), usize> = std::collections::HashMap::new();
+        for &cid in &children {
+            let child = items.get(cid);
+            if let ItemKind::Impl(ref imp) = child.kind {
+                if imp.is_derived || imp.trait_name.is_none() { continue; }
+                for &mid in &imp.methods {
+                    let mi = items.get(mid);
+                    if let ItemKind::Method(ref _md) = mi.kind {
+                        let key = (imp.self_type_name.clone(), mi.name.clone());
+                        *counts.entry(key).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        counts.into_iter().filter(|(_, count)| *count > 1).map(|(key, _)| key).collect()
+    };
+
     for &child_id in &children {
         let child = items.get(child_id);
         match &child.kind {
@@ -1281,8 +1470,10 @@ fn gen_module_items(
             ItemKind::Struct(s) => {
                 source.push_str(&gen_struct_def(&child.name, s, items));
                 source.push_str("\n\n");
-                // Only generate mock infrastructure (adt_mock_id) for public types
-                if child.is_pub() && s.is_trackable() {
+                // Generate adt_mock_id accessor for all trackable structs.
+                // Private types that are collected into the model still need
+                // accessors because their methods use self.adt_mock_id().
+                if s.is_trackable() {
                     source.push_str(&gen_adt_mock_id_method_struct(&child.name, s));
                     source.push_str("\n\n");
                 }
@@ -1291,8 +1482,8 @@ fn gen_module_items(
             ItemKind::Enum(e) => {
                 source.push_str(&gen_enum_def(&child.name, e, items));
                 source.push_str("\n\n");
-                // Only generate mock infrastructure for public types
-                if child.is_pub() && e.trackability.resolved().is_some_and(|t| t.is_trackable()) {
+                // Generate adt_mock_id accessor for all trackable enums
+                if e.trackability.resolved().is_some_and(|t| t.is_trackable()) {
                     source.push_str(&gen_adt_mock_id_method_enum(
                         &child.name,
                         e,
@@ -1365,6 +1556,18 @@ fn gen_module_items(
                     continue;
                 }
 
+                // Skip wrapper generation for reference types (&T) and external types
+                // — can't define inherent impls on these (E0390, E0116)
+                let self_type_is_external = {
+                    let s = imp.self_type.to_source();
+                    // External types contain :: but don't start with crate:: or Self
+                    s.contains("::") && !s.starts_with("crate::") && !s.starts_with("Self")
+                        && !s.starts_with("&")
+                };
+                if type_item.is_none() || struct_type_path.starts_with('&') || self_type_is_external {
+                    continue;
+                }
+
                 // Constructor/PublicFoo logic only applies to structs, not enums
                 if !is_enum {
                     let has_constructors = imp.methods.iter().any(|&mid| {
@@ -1395,11 +1598,15 @@ fn gen_module_items(
                     let ret_override = if !is_enum
                         && is_constructor(&method_item.name, method_data, struct_name)
                     {
-                        let gen_args = imp.generics.to_args();
+                        // Use the struct's own generics for PublicStruct, not the impl-level
+                        // generics (which may include extra params from trait impls like
+                        // `impl<T> TryFrom<Request<T>> for Response`).
+                        let gen_args = struct_data.map(|sd| sd.generics.to_args()).unwrap_or_default();
                         Some(format!("{}{}", public_struct_name(struct_name), gen_args))
                     } else {
                         None
                     };
+                    let needs_disambig = conflicting_on_call.contains(&(imp.self_type_name.clone(), method_item.name.clone()));
                     source.push_str(&gen_method_wrappers(
                         path,
                         struct_name,
@@ -1410,6 +1617,7 @@ fn gen_module_items(
                         ret_override.as_deref(),
                         &imp.generics,
                         imp.trait_name.as_deref(),
+                        needs_disambig,
                     ));
                     source.push_str("\n\n");
                 }
@@ -1441,9 +1649,17 @@ fn gen_struct_def(name: &str, s: &StructData, items: &ItemStore) -> String {
     let generics = s.generics.to_source();
     let where_clause = s.generics.where_clause_to_source();
 
+    // Emit #[derive(...)] for traits the original struct derived
+    let derive_attr = if s.derived_traits.is_empty() {
+        String::new()
+    } else {
+        format!("#[derive({})]\n", s.derived_traits.join(", "))
+    };
+
     if s.kind == StructKind::Unit || s.fields.is_empty() {
         return format!(
-            "pub struct {}{}{};",
+            "{}pub struct {}{}{};",
+            derive_attr,
             name,
             generics,
             if where_clause.is_empty() {
@@ -1476,14 +1692,16 @@ fn gen_struct_def(name: &str, s: &StructData, items: &ItemStore) -> String {
         }
         return if where_clause.is_empty() {
             format!(
-                "pub struct {}{}({});",
+                "{}pub struct {}{}({});",
+                derive_attr,
                 name,
                 generics,
                 field_types.join(", ")
             )
         } else {
             format!(
-                "pub struct {}{}({}) {};",
+                "{}pub struct {}{}({}) {};",
+                derive_attr,
                 name,
                 generics,
                 field_types.join(", "),
@@ -1515,11 +1733,11 @@ fn gen_struct_def(name: &str, s: &StructData, items: &ItemStore) -> String {
     }
     let fields_str = fields.join("\n");
     if where_clause.is_empty() {
-        format!("pub struct {}{} {{\n{}\n}}", name, generics, fields_str)
+        format!("{}pub struct {}{} {{\n{}\n}}", derive_attr, name, generics, fields_str)
     } else {
         format!(
-            "pub struct {}{} {} {{\n{}\n}}",
-            name, generics, where_clause, fields_str
+            "{}pub struct {}{} {} {{\n{}\n}}",
+            derive_attr, name, generics, where_clause, fields_str
         )
     }
 }
@@ -1599,7 +1817,14 @@ fn gen_adt_mock_id_method_struct(name: &str, s: &StructData) -> String {
         format!(" {where_clause}")
     };
     let body = match s.trackability.resolved() {
-        Some(Trackability::OwnField) => "self._adt_mock_id".to_string(),
+        Some(Trackability::OwnField) => {
+            if s.kind == StructKind::Tuple {
+                // Tuple structs: _adt_mock_id is appended as the last positional field
+                format!("self.{}", s.fields.len())
+            } else {
+                "self._adt_mock_id".to_string()
+            }
+        }
         Some(Trackability::Delegated(field_name)) => format!("self.{field_name}.adt_mock_id()"),
         _ => unreachable!("gen_adt_mock_id_method_struct called on non-trackable struct"),
     };
@@ -1652,12 +1877,30 @@ fn gen_adt_mock_id_method_enum(
         let vd = match &vi.kind { ItemKind::Variant(vd) => vd, _ => unreachable!() };
 
         // Find the index of the first trackable field in this variant
+        // Find the index of the first trackable LOCAL field in this variant.
+        // Skip fields whose type is from an external crate (full path contains ::
+        // but doesn't start with crate::) to avoid false matches from name collisions.
         let trackable_idx = vd.fields.iter().position(|&fid| {
             let field = items.get(fid);
             if let ItemKind::Field(ref fd) = field.kind {
-                trackable_names.contains(&extract_base_type_name(&fd.ty))
+                let base = extract_base_type_name(&fd.ty);
+                if !trackable_names.contains(&base) { return false; }
+                let full = fd.ty.to_source();
+                // Strip generic args for comparison: "Tracked<i32>" → "Tracked"
+                let full_base = match full.find('<') {
+                    Some(idx) => &full[..idx],
+                    None => &full,
+                };
+                // External type: qualified path that differs from bare name
+                let is_external = full_base != base && full_base.contains("::");
+                !is_external
             } else { false }
-        }).expect("trackable enum variant must have at least one trackable field");
+        });
+
+        // If no local trackable field found, generate a panic arm
+        let Some(trackable_idx) = trackable_idx else {
+            return format!("            {}::{}(..) => panic!(\"adt_mock_id: variant contains only external types\"),", name, vi.name);
+        };
 
         match vd.kind {
             StructKind::Tuple => {
@@ -1839,47 +2082,29 @@ fn gen_trait_def(
 
     let vis = if is_public { "pub " } else { "" };
 
-    // Generate on_call_* default methods for each trait method with a self receiver.
-    // Uses type_name::<Self>() for mock IDs so they work for any implementor.
-    let on_call_methods: Vec<String> = if !is_public {
-        Vec::new()
-    } else {
-        t.methods
-            .iter()
-            .filter_map(|&mid| {
-                let mi = items.get(mid);
-                let md = match &mi.kind {
-                    ItemKind::Method(md) => md,
-                    _ => return None,
-                };
-                if !md.receiver.has_self() {
-                    return None;
-                }
-                Some(gen_trait_on_call_method(&mi.name, md, path))
-            })
-            .collect()
-    };
+    // on_call_* helpers are NOT placed in trait definitions — they're generated
+    // as methods on each concrete type's impl block instead (via gen_method_wrappers).
+    // Putting them here would break dyn-compatibility (E0038) and cause Self-sized
+    // errors (E0277) since Self is ?Sized in trait context.
 
     if where_clause.is_empty() {
         format!(
-            "{vis}trait {}{}{} {{\n{}{}{}}}",
+            "{vis}trait {}{}{} {{\n{}{}}}",
             name,
             generics,
             supertraits,
             assoc_types.join(""),
             methods.join(""),
-            on_call_methods.join(""),
         )
     } else {
         format!(
-            "{vis}trait {}{}{} {} {{\n{}{}{}}}",
+            "{vis}trait {}{}{} {} {{\n{}{}}}",
             name,
             generics,
             supertraits,
             where_clause,
             assoc_types.join(""),
             methods.join(""),
-            on_call_methods.join(""),
         )
     }
 }
@@ -1913,11 +2138,25 @@ fn gen_impl_block(
     };
 
     // Private trait impls: emit empty impl block (methods stripped)
+    // For private trait impls, emit associated types but skip method bodies
     if imp.is_private_trait {
+        let mut assoc_source = String::new();
+        for &aid in &imp.associated_types {
+            let ai = items.get(aid);
+            if let ItemKind::AssociatedType(ref ad) = ai.kind {
+                if let Some(ref ty) = ad.ty {
+                    let at_generics = ad.generics.to_source();
+                    assoc_source.push_str(&format!(
+                        "    type {}{} = {};\n",
+                        ai.name, at_generics, ty.to_source()
+                    ));
+                }
+            }
+        }
         return if where_clause.is_empty() {
-            format!("{} {{}}\n", impl_header)
+            format!("{} {{\n{}}}\n", impl_header, assoc_source)
         } else {
-            format!("{} {} {{}}\n", impl_header, where_clause)
+            format!("{} {} {{\n{}}}\n", impl_header, where_clause, assoc_source)
         };
     }
 

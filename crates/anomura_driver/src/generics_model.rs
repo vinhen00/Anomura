@@ -220,10 +220,39 @@ impl GenericParams {
     pub fn where_clause_to_source(&self) -> String {
         if self.where_clauses.is_empty() { return String::new(); }
 
+        // Build set of inline bound signatures per type param to deduplicate.
+        // This prevents E0203 (duplicate ?Sized) when the same bounds appear
+        // both on the generic param and in the where clause.
+        let param_bound_sigs: std::collections::HashMap<String, Vec<String>> = self.params.iter()
+            .filter_map(|p| {
+                if let GenericParam::Type(tp) = p {
+                    let sigs: Vec<String> = tp.bounds.iter().map(|b| b.to_source()).collect();
+                    Some((tp.name.clone(), sigs))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
         let predicates: Vec<String> = self.where_clauses.iter()
+            .filter(|pred| {
+                if let WherePredicate::TypeBound { ty, bounds, for_lifetimes } = pred {
+                    if !for_lifetimes.0.is_empty() { return true; }
+                    let ty_name = ty.to_source();
+                    if let Some(inline_sigs) = param_bound_sigs.get(&ty_name) {
+                        // Skip if ALL where-clause bounds already exist on the param
+                        let where_sigs: Vec<String> = bounds.iter().map(|b| b.to_source()).collect();
+                        if where_sigs.iter().all(|ws| inline_sigs.contains(ws)) {
+                            return false; // fully redundant
+                        }
+                    }
+                }
+                true
+            })
             .map(|pred| pred.to_source())
             .collect();
 
+        if predicates.is_empty() { return String::new(); }
         format!("where {}", predicates.join(", "))
     }
 }
