@@ -993,7 +993,16 @@ impl Predicate{suffix} {{
             modified_params.push(p.ty.with_lifetime_replacing_anonymous(lt_name).to_source());
         }
         let modified_ret = method.return_type.with_lifetime_replacing_anonymous(lt_name).to_source();
-        (format!("for<'{}> ", lt_name), modified_params.join(", "), modified_ret)
+        // Only add HRTB if the lifetime actually appears in at least one input param.
+        // If it only appears in the return type (e.g., Pin<&mut Self> -> Pin<&mut Inner>
+        // where the inner ref can't be tied to an input), the HRTB is invalid (E0582).
+        let lt_in_inputs = modified_params.iter().any(|p| p.contains(lt_name));
+        if lt_in_inputs {
+            (format!("for<'{}> ", lt_name), modified_params.join(", "), modified_ret)
+        } else {
+            // Fall back to no HRTB — let the compiler use regular elision
+            (String::new(), ctx.closure_type_params_str.clone(), ret_type_str.clone())
+        }
     } else {
         (String::new(), ctx.closure_type_params_str.clone(), ret_type_str.clone())
     };

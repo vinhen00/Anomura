@@ -8814,8 +8814,8 @@ pub(crate) mod async_impl {
                     impl Fn(&std::pin::Pin<&mut crate::async_impl::client::Pending>)
                     -> bool + 'static,
                 ret:
-                    impl for<'__on_call> Fn(std::pin::Pin<&mut crate::async_impl::client::Pending>)
-                    -> std::pin::Pin<&'__on_call mut PendingInner> + 'static) {
+                    impl Fn(std::pin::Pin<&mut crate::async_impl::client::Pending>)
+                    -> std::pin::Pin<&mut PendingInner> + 'static) {
                 let mock_id =
                     context::MockId::new_adt_instance("reqwest_async_impl_client_Pending",
                         "inner", self.adt_mock_id());
